@@ -18,12 +18,16 @@ export class InventoryManager {
             ? `<button class="btn-icon" onclick="actionTogglePinnedFromModal(event)" title="Toggle Pin">📌</button>` 
             : '';
         
+        let titleHtml = State.globalUserRole === 'elevated' 
+            ? `<span class="editable-title" onclick="actionRenameFromModal(event)" title="Click to rename">${UIManager.escapeHtml(name)}</span>`
+            : `<span>${UIManager.escapeHtml(name)}</span>`;
+            
         headerActions.innerHTML = `
             <div style="display:flex; align-items:center; gap:8px;">
                 ${pinBtn}
                 <button class="btn-icon" onclick="actionCopyScodeFromModal(event)" title="Copy Scode">📋</button>
             </div>
-            <h3 style="margin:0; font-weight:600;"><span class="editable-title" onclick="actionRenameFromModal(event)" title="Click to rename">${UIManager.escapeHtml(name)}</span> Contents</h3>
+            <h3 style="margin:0; font-weight:600;">${titleHtml} Contents</h3>
         `;
 
         const massTargetBtnContainer = document.getElementById('massTargetBtnContainer');

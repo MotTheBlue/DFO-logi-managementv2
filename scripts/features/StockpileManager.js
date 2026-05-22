@@ -27,6 +27,7 @@ export class StockpileManager {
 
     static async actionRename(event, id) {
         if(event) { event.preventDefault(); event.stopPropagation(); }
+        if (State.globalUserRole !== 'elevated') { UIManager.showToast("Action restricted.", "error"); return; }
         let sp = State.globalStockpiles.find(s => s.id === id);
         if (!sp) return;
         
