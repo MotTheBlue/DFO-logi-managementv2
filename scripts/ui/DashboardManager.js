@@ -1,0 +1,262 @@
+import { State } from '../core/State.js';
+import { Settings } from '../core/Settings.js';
+import { UIManager } from './UIManager.js';
+import { DragDropManager } from './DragDropManager.js';
+// We need InventoryManager for openInventory, we will inject it or import it later.
+// To avoid circular dependencies, we can dispatch events or expose a global, 
+// or import it if there are no circular dependencies.
+import { InventoryManager } from '../features/InventoryManager.js';
+
+export class DashboardManager {
+    
+    static populateTable(data, targetBodyId = 'tableBody') {
+        const tbody = document.getElementById(targetBodyId);
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding:30px; color:#64748b;">No items found.</td></tr>`;
+            return;
+        }
+
+        data.forEach(sp => {
+            let displayName = sp.display_name || sp.name;
+            let nameHtml = displayName.toUpperCase() === 'PUBLIC' ? `<span class="public-badge">PUBLIC</span>` : UIManager.escapeHtml(displayName);
+            if (sp.pinned) nameHtml = `<span style="color:#f59e0b; font-size: 14px;">📌</span> ` + nameHtml;
+            
+            let coordDataAttr = sp.coords ? `data-coords="${UIManager.escapeHtml(sp.coords)}"` : '';
+            let displayHtml = `<span class="name-cell" ${coordDataAttr}>${nameHtml}</span>`;
+
+            let dateObj = new Date(sp.last_modified);
+            let dateStr = isNaN(dateObj) ? "Unknown" : dateObj.toLocaleString();
+            let uploaderStr = sp.uploaded_by ? sp.uploaded_by : "Unknown";
+
+            let rowClass = sp.pinned ? "data-row pinned-row" : "data-row";
+
+            let row = document.createElement('tr');
+            row.className = rowClass;
+            row.onclick = () => InventoryManager.openInventory(sp.id, displayName, sp.type);
+            
+            row.innerHTML = `
+                <td>${UIManager.escapeHtml(sp.hex)}</td>
+                <td>${UIManager.escapeHtml(sp.poi)}</td>
+                <td>${UIManager.escapeHtml(sp.type)}</td>
+                <td>${displayHtml}</td>
+                <td><span style="background:rgba(255,255,255,0.05); color:var(--text-secondary); border:1px solid var(--panel-border); padding:4px 8px; border-radius:6px; font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:4px;"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>${UIManager.escapeHtml(uploaderStr)}</span></td>
+                <td>${dateStr}</td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    static applyFilters() {
+        const hexEl = document.getElementById('searchHex');
+        if(!hexEl) return;
+        const hex = hexEl.value.toLowerCase();
+        const poi = document.getElementById('searchPOI').value.toLowerCase();
+        const name = document.getElementById('searchName').value.toLowerCase();
+        const type = document.getElementById('searchType').value;
+
+        const filteredNormal = State.globalStockpiles.filter(sp => {
+            return !sp.is_facility &&
+                   sp.hex.toLowerCase().includes(hex) &&
+                   sp.poi.toLowerCase().includes(poi) &&
+                   (sp.name.toLowerCase().includes(name) || (sp.display_name && sp.display_name.toLowerCase().includes(name))) &&
+                   (type === "" || sp.type === type);
+        });
+        this.populateTable(filteredNormal, 'tableBody');
+
+        const fHexEl = document.getElementById('searchFacilityHex');
+        if (fHexEl) {
+            const fHex = fHexEl.value.toLowerCase();
+            const fPoi = document.getElementById('searchFacilityPOI').value.toLowerCase();
+            const fName = document.getElementById('searchFacilityName').value.toLowerCase();
+            const fType = document.getElementById('searchFacilityType').value;
+
+            const filteredFacility = State.globalStockpiles.filter(sp => {
+                return sp.is_facility &&
+                       sp.hex.toLowerCase().includes(fHex) &&
+                       sp.poi.toLowerCase().includes(fPoi) &&
+                       (sp.name.toLowerCase().includes(fName) || (sp.display_name && sp.display_name.toLowerCase().includes(fName))) &&
+                       (fType === "" || sp.type === fType);
+            });
+            this.populateTable(filteredFacility, 'facilityTableBody');
+        }
+    }
+
+    static renderAll() {
+        this.populateGoals();
+        this.applyFilters();
+        
+        // Automatically re-render modal if it's currently open
+        if (State.currentModalId && document.getElementById('invModal').style.display === 'flex') {
+            let sp = State.globalStockpiles.find(s => s.id === State.currentModalId);
+            if (sp) InventoryManager.openInventory(sp.id, sp.name, sp.type);
+        }
+    }
+
+    static populateGoals() {
+        const container = document.getElementById('goalsContainer');
+        const section = document.getElementById('goalsSection');
+        if (!container || !section) return;
+        container.innerHTML = '';
+        
+        let targetStockpiles = State.globalStockpiles.filter(sp => {
+            if (!sp.pinned) return false;
+            const inv = State.globalInventories[sp.id] || [];
+            return inv.some(i => parseInt(i.target) > 0);
+        });
+        
+        if (targetStockpiles.length === 0) {
+            section.style.display = 'none';
+            return;
+        }
+        
+        section.style.display = 'block';
+
+        const renderCard = (sp, hexSafe) => {
+            const inv = State.globalInventories[sp.id] || [];
+            const targetItems = inv.filter(i => parseInt(i.target) > 0);
+            let cardClass = sp.is_facility ? "goal-card goal-card-facility" : "goal-card";
+            let enableDrag = Settings.get('enable_reordering');
+            let dragAttr = enableDrag ? `draggable="true"` : ``;
+            let displayName = UIManager.escapeHtml(sp.display_name || sp.name);
+            let pinIconColor = sp.is_facility ? 'var(--success)' : '#f59e0b';
+            
+            let cardHtml = `<div class="${cardClass} draggable-card" ${dragAttr} data-type="card" data-id="${sp.id}" data-parent-hex="${hexSafe}">
+                <h3><span style="color:${pinIconColor}; margin-right:5px;">📌</span> ${displayName} <span style="font-size:12px; color:#64748b; margin-left:5px;">(${UIManager.escapeHtml(sp.poi)})</span></h3>`;
+            
+            targetItems.forEach(item => {
+                let q = parseInt(item.qty) || 0;
+                let t = parseInt(item.target);
+                let statusClass = q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under';
+                cardHtml += `<div class="goal-item">
+                    <span>${UIManager.escapeHtml(item.name)}</span>
+                    <span class="goal-text ${statusClass}">${q} / ${t}</span>
+                </div>`;
+            });
+            cardHtml += `</div>`;
+            return cardHtml;
+        };
+
+        if (Settings.get('group_hex')) {
+            container.style.display = 'block';
+            let hexGroups = {};
+            targetStockpiles.forEach(sp => {
+                let hexKey = sp.is_facility ? "Facility" : sp.hex;
+                if (!hexGroups[hexKey]) hexGroups[hexKey] = [];
+                hexGroups[hexKey].push(sp);
+            });
+            
+            let sortedHexes = Object.keys(hexGroups);
+            let hexOrder = Settings.get('hexOrder');
+            if (hexOrder && hexOrder.length > 0) {
+                sortedHexes.sort((a, b) => {
+                    let aSafe = UIManager.escapeHtml(a).replace(/[^a-zA-Z0-9]/g, '-');
+                    let bSafe = UIManager.escapeHtml(b).replace(/[^a-zA-Z0-9]/g, '-');
+                    let idxA = hexOrder.indexOf(aSafe);
+                    let idxB = hexOrder.indexOf(bSafe);
+                    if (idxA === -1 && idxB === -1) return 0;
+                    if (idxA === -1) return 1;
+                    if (idxB === -1) return -1;
+                    return idxA - idxB;
+                });
+            }
+            let html = '';
+            let dragAttr = Settings.get('enable_reordering') ? `draggable="true"` : ``;
+            for (let hex of sortedHexes) {
+                let hexSafe = UIManager.escapeHtml(hex).replace(/[^a-zA-Z0-9]/g, '-');
+                let count = hexGroups[hex].length;
+                let isFacilityHex = hex === "Facility";
+                let headerClass = isFacilityHex ? "goals-hex-header facility-header" : "goals-hex-header";
+                
+                html += `<div class="goals-hex-group draggable-hex" ${dragAttr} data-type="hex" data-hex="${hexSafe}">
+                    <div class="${headerClass}" onclick="toggleGoalsHex('goals-hex-${hexSafe}')">
+                        <h3 style="display:flex; align-items:center; gap:8px; margin:0;">${UIManager.escapeHtml(hex)} <span style="font-size:13px; color:#64748b; font-weight:normal;">(${count} goals)</span></h3> 
+                        <span id="goals-icon-${hexSafe}" style="font-size:12px; transition:transform 0.2s;">▼</span>
+                    </div>
+                    <div id="goals-hex-${hexSafe}" class="goals-hex-content">`;
+                
+                let sortedCards = hexGroups[hex];
+                let cardOrder = Settings.get('cardOrder');
+                let prefOrder = cardOrder ? cardOrder[hexSafe] : null;
+                if (prefOrder && prefOrder.length > 0) {
+                    sortedCards.sort((a, b) => {
+                        let idxA = prefOrder.indexOf(a.id.toString());
+                        let idxB = prefOrder.indexOf(b.id.toString());
+                        if (idxA === -1 && idxB === -1) return 0;
+                        if (idxA === -1) return 1;
+                        if (idxB === -1) return -1;
+                        return idxA - idxB;
+                    });
+                }
+                    
+                sortedCards.forEach(sp => {
+                    html += renderCard(sp, hexSafe);
+                });
+                html += `</div></div>`;
+            }
+            container.innerHTML = html;
+        } else {
+            container.style.display = 'flex';
+            let html = '';
+            let sortedCards = [...targetStockpiles];
+            let cardOrder = Settings.get('cardOrder');
+            let prefOrder = cardOrder ? cardOrder['all'] : null;
+            if (prefOrder && prefOrder.length > 0) {
+                sortedCards.sort((a, b) => {
+                    let idxA = prefOrder.indexOf(a.id.toString());
+                    let idxB = prefOrder.indexOf(b.id.toString());
+                    if (idxA === -1 && idxB === -1) return 0;
+                    if (idxA === -1) return 1;
+                    if (idxB === -1) return -1;
+                    return idxA - idxB;
+                });
+            }
+            sortedCards.forEach(sp => {
+                html += renderCard(sp, 'all');
+            });
+            container.innerHTML = html;
+        }
+        
+        if (Settings.get('enable_reordering')) {
+            document.body.classList.add('reorder-enabled');
+            DragDropManager.initDragAndDrop();
+        } else {
+            document.body.classList.remove('reorder-enabled');
+        }
+    }
+
+    static toggleGoalsHex(id) {
+        let el = document.getElementById(id);
+        let icon = document.getElementById(id.replace('goals-hex-', 'goals-icon-'));
+        if (!el) return;
+        let isHidden = el.style.display === 'none';
+        el.style.display = isHidden ? 'flex' : 'none';
+        if (icon) {
+            icon.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(-90deg)';
+        }
+    }
+
+    static attachEventListeners() {
+        ['searchHex', 'searchPOI', 'searchName'].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) el.addEventListener('input', () => this.applyFilters());
+        });
+        
+        ['searchType'].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) el.addEventListener('change', () => this.applyFilters());
+        });
+
+        ['searchFacilityHex', 'searchFacilityPOI', 'searchFacilityName'].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) el.addEventListener('input', () => this.applyFilters());
+        });
+
+        ['searchFacilityType'].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) el.addEventListener('change', () => this.applyFilters());
+        });
+    }
+}

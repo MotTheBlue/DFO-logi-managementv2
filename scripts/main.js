@@ -1,0 +1,77 @@
+import { supabaseClient } from './api/SupabaseClient.js';
+import { Settings } from './core/Settings.js';
+import { AuthManager } from './auth/AuthManager.js';
+import { DashboardManager } from './ui/DashboardManager.js';
+import { StockpileManager } from './features/StockpileManager.js';
+import { InventoryManager } from './features/InventoryManager.js';
+import { UploadManager } from './features/UploadManager.js';
+import { UIManager } from './ui/UIManager.js';
+
+// Initialize Settings
+Settings.loadSettings();
+Settings.applySettingsToUI();
+
+// Attach global event listeners that are purely JS
+DashboardManager.attachEventListeners();
+
+// Window load and Auth State Change
+window.onload = async function() { 
+    try {
+        const { data: { session }, error } = await supabaseClient.auth.getSession();
+        if (error) console.error("Get session error:", error);
+        AuthManager.handleSessionState(session);
+    } catch (err) {
+        console.error("Initialization error:", err);
+    }
+
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+        console.log("Auth state changed:", event);
+        AuthManager.handleSessionState(session);
+    });
+};
+
+// Expose needed methods to global window object for inline HTML event listeners
+window.signInWithDiscord = () => AuthManager.signInWithDiscord();
+window.closeAllMenus = () => UIManager.closeAllMenus();
+window.processUpload = (isFacility) => UploadManager.processUpload(isFacility);
+window.openSettingsModal = () => {
+    Settings.loadSettings();
+    document.getElementById('settingsModal').style.display = 'flex';
+};
+window.toggleSetting = (key, value) => {
+    Settings.toggleSetting(key, value);
+    DashboardManager.renderAll();
+};
+
+window.actionTogglePinnedFromModal = (e) => StockpileManager.actionTogglePinnedFromModal(e);
+window.actionRenameFromModal = (e) => StockpileManager.actionRenameFromModal(e);
+window.actionCopyScodeFromModal = (e) => StockpileManager.actionCopyScodeFromModal(e);
+window.inlineEditTarget = (btn, id, itemName, target) => InventoryManager.inlineEditTarget(btn, id, itemName, target);
+window.toggleGoalsHex = (id) => DashboardManager.toggleGoalsHex(id);
+window.toggleMarkMissingItem = (btn, itemName) => InventoryManager.toggleMarkMissingItem(btn, itemName);
+window.signOut = () => AuthManager.signOut();
+
+window.openUploadModal = (isFacility) => {
+    document.getElementById('uploadModal').style.display = 'flex';
+    if (isFacility) {
+        document.getElementById('modalUploadTitleText').innerText = "Upload Facility CSV";
+        document.getElementById('regularUploadSubmit').style.display = 'none';
+        document.getElementById('facilityUploadSubmit').style.display = 'block';
+    } else {
+        document.getElementById('modalUploadTitleText').innerText = "Upload Stockpile CSV";
+        document.getElementById('regularUploadSubmit').style.display = 'block';
+        document.getElementById('facilityUploadSubmit').style.display = 'none';
+    }
+};
+
+window.openTargetManager = () => InventoryManager.openTargetManager();
+window.applyMarkedTargets = () => InventoryManager.applyMarkedTargets();
+window.commitTargetsToDatabase = () => InventoryManager.commitTargetsToDatabase();
+window.filterTargetList = () => InventoryManager.filterTargetList();
+
+// Ensure clicking outside a modal closes it
+window.onclick = function(event) {
+    if (event.target.classList.contains('modal')) {
+        event.target.style.display = "none";
+    }
+};
