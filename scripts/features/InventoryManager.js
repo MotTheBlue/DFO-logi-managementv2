@@ -2,6 +2,7 @@ import { supabaseClient } from '../api/SupabaseClient.js';
 import { State } from '../core/State.js';
 import { UIManager } from '../ui/UIManager.js';
 import { DatabaseManager } from '../db/DatabaseManager.js';
+import { Settings } from '../core/Settings.js';
 
 export class InventoryManager {
     static markedMissingItems = new Set();
@@ -39,7 +40,20 @@ export class InventoryManager {
         let html = '';
         let visibleCount = 0;
         
+        let extendFilter = Settings.get('extend_filter_to_modal');
+        let searchTerm = "";
+        if (extendFilter) {
+            let sp = State.globalStockpiles.find(s => s.id === id);
+            if (sp) {
+                let inputId = sp.is_facility ? 'searchFacilityItem' : 'searchItem';
+                let el = document.getElementById(inputId);
+                if (el) searchTerm = el.value.toLowerCase();
+            }
+        }
+        
         inv.forEach(item => {
+            if (searchTerm !== "" && !item.name.toLowerCase().includes(searchTerm)) return;
+
             let q = parseInt(item.qty) || 0;
             let t = parseInt(item.target) || 0;
             

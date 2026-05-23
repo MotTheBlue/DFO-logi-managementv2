@@ -1,6 +1,6 @@
 export class SettingsManager {
     constructor() {
-        this.logiPreferences = { group_hex: false, enable_reordering: false, hexOrder: [], cardOrder: {} };
+        this.logiPreferences = { group_hex: false, enable_reordering: false, hexOrder: [], cardOrder: {}, extend_filter_to_modal: false };
         this.onChangeCallbacks = [];
     }
 
@@ -20,6 +20,8 @@ export class SettingsManager {
         if (hexGroupEl) hexGroupEl.checked = this.logiPreferences.group_hex;
         const reorderEl = document.getElementById('settingEnableReorder');
         if (reorderEl) reorderEl.checked = this.logiPreferences.enable_reordering;
+        const extendFilterEl = document.getElementById('settingExtendFilter');
+        if (extendFilterEl) extendFilterEl.checked = this.logiPreferences.extend_filter_to_modal;
     }
 
     toggleSetting(key, value) {

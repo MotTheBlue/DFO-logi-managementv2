@@ -7,9 +7,7 @@ export class DragDropManager {
         let draggedParent = null;
 
         const container = document.getElementById('goalsContainer');
-        if (!container) return;
-        
-        const draggables = document.querySelectorAll('.draggable-card, .draggable-hex');
+        const draggables = document.querySelectorAll('.draggable-card, .draggable-hex, .draggable-global-card');
         draggables.forEach(draggable => {
             draggable.addEventListener('dragstart', (e) => {
                 if (e.target !== draggable) return;
@@ -25,9 +23,14 @@ export class DragDropManager {
             draggable.addEventListener('dragend', (e) => {
                 if (e.target !== draggable) return;
                 draggable.classList.remove('dragging');
-                document.querySelectorAll('.draggable-card, .draggable-hex').forEach(el => el.classList.remove('drag-over'));
+                document.querySelectorAll('.draggable-card, .draggable-hex, .draggable-global-card').forEach(el => el.classList.remove('drag-over'));
                 draggedElement = null;
-                this.saveDragAndDropState();
+                
+                if (draggedType === 'global-card') {
+                    if (window.GlobalInventoryManager) window.GlobalInventoryManager.savePinnedOrder();
+                } else {
+                    this.saveDragAndDropState();
+                }
             });
 
             draggable.addEventListener('dragover', (e) => {
@@ -36,7 +39,7 @@ export class DragDropManager {
                 if (draggedType !== draggable.dataset.type) return;
                 if (draggedType === 'card' && draggedParent !== draggable.dataset.parentHex) return;
 
-                document.querySelectorAll('.draggable-card, .draggable-hex').forEach(el => {
+                document.querySelectorAll('.draggable-card, .draggable-hex, .draggable-global-card').forEach(el => {
                     el.classList.remove('drag-over');
                     let header = el.querySelector('.goals-hex-header');
                     if (header) header.classList.remove('drag-over');
@@ -52,7 +55,7 @@ export class DragDropManager {
 
             draggable.addEventListener('drop', (e) => {
                 e.preventDefault();
-                document.querySelectorAll('.draggable-card, .draggable-hex').forEach(el => {
+                document.querySelectorAll('.draggable-card, .draggable-hex, .draggable-global-card').forEach(el => {
                     el.classList.remove('drag-over');
                     let header = el.querySelector('.goals-hex-header');
                     if (header) header.classList.remove('drag-over');

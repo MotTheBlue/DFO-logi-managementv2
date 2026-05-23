@@ -23,6 +23,11 @@
         </div>
     </div>
 
+    <div id="pinnedItemsSection" style="display: none; margin-top: 20px;">
+        <h2>Global Stockpile</h2>
+        <div id="pinnedItemsContainer" class="goals-container"></div>
+    </div>
+
     <div id="goalsSection" style="display: none;">
         <h2>Production Goals</h2>
         <div id="goalsContainer" class="goals-container"></div>
@@ -37,20 +42,18 @@
             <input type="text" id="searchHex" placeholder="Filter by Hex..." disabled>
             <input type="text" id="searchPOI" placeholder="Filter by POI..." disabled>
             <input type="text" id="searchName" placeholder="Filter by Name..." disabled>
-            <select id="searchType" disabled>
-                <option value="">All Types</option>
-            </select>
+            <input type="text" id="searchItem" placeholder="Filter by Item Content..." disabled>
         </div>
         
         <table>
             <thead>
               <tr>
-                    <th>Hex</th>
-                    <th>POI</th>
-                    <th>Type</th>
-                    <th>Name</th>
-                    <th>Uploader</th>
-                    <th>Last Modified</th>
+                    <th onclick="DashboardManager.actionSort('tableBody', 'hex')" style="cursor:pointer;">Hex <span id="sort-tableBody-hex" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('tableBody', 'poi')" style="cursor:pointer;">POI <span id="sort-tableBody-poi" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('tableBody', 'type')" style="cursor:pointer;">Type <span id="sort-tableBody-type" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('tableBody', 'name')" style="cursor:pointer;">Name <span id="sort-tableBody-name" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('tableBody', 'uploader')" style="cursor:pointer;">Uploader <span id="sort-tableBody-uploader" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('tableBody', 'date')" style="cursor:pointer;">Last Modified <span id="sort-tableBody-date" class="sort-icon"></span></th>
                 </tr>
             </thead>
             <tbody id="tableBody">
@@ -68,23 +71,42 @@
             <input type="text" id="searchFacilityHex" placeholder="Filter by Hex...">
             <input type="text" id="searchFacilityPOI" placeholder="Filter by POI...">
             <input type="text" id="searchFacilityName" placeholder="Filter by Name...">
-            <select id="searchFacilityType">
-                <option value="">All Types</option>
-            </select>
+            <input type="text" id="searchFacilityItem" placeholder="Filter by Item Content...">
         </div>
         
         <table>
             <thead>
               <tr>
-                    <th>Hex</th>
-                    <th>POI</th>
-                    <th>Type</th>
-                    <th>Name</th>
-                    <th>Uploader</th>
-                    <th>Last Modified</th>
+                    <th onclick="DashboardManager.actionSort('facilityTableBody', 'hex')" style="cursor:pointer;">Hex <span id="sort-facilityTableBody-hex" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('facilityTableBody', 'poi')" style="cursor:pointer;">POI <span id="sort-facilityTableBody-poi" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('facilityTableBody', 'type')" style="cursor:pointer;">Type <span id="sort-facilityTableBody-type" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('facilityTableBody', 'name')" style="cursor:pointer;">Name <span id="sort-facilityTableBody-name" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('facilityTableBody', 'uploader')" style="cursor:pointer;">Uploader <span id="sort-facilityTableBody-uploader" class="sort-icon"></span></th>
+                    <th onclick="DashboardManager.actionSort('facilityTableBody', 'date')" style="cursor:pointer;">Last Modified <span id="sort-facilityTableBody-date" class="sort-icon"></span></th>
                 </tr>
             </thead>
             <tbody id="facilityTableBody">
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card" id="globalInventoryCard" style="display:none; margin-top: 20px; border: 1px solid rgba(139, 92, 246, 0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="color: var(--accent); margin: 0;">Regiment Stockpile</h2>
+            <span style="font-size: 13px; color: var(--text-secondary);">Aggregated totals across all known stockpiles and facilities</span>
+        </div>
+        <div class="filters">
+            <input type="text" id="searchGlobalItem" placeholder="Filter by Item Name...">
+        </div>
+        
+        <table>
+            <thead>
+              <tr>
+                    <th onclick="GlobalInventoryManager.actionSort('name')" style="cursor:pointer; width: 60%;">Item Name <span id="sort-global-name" class="sort-icon"></span></th>
+                    <th onclick="GlobalInventoryManager.actionSort('qty')" style="cursor:pointer; width: 40%;">Total Quantity <span id="sort-global-qty" class="sort-icon"></span></th>
+                </tr>
+            </thead>
+            <tbody id="globalInventoryBody">
             </tbody>
         </table>
     </div>
@@ -174,6 +196,17 @@
                 </div>
                 <label class="toggle-switch">
                     <input type="checkbox" id="settingEnableReorder" onchange="toggleSetting('enable_reordering', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="setting-row" style="margin-top: 15px;">
+                <div style="flex:1; padding-right:15px;">
+                    <div style="font-weight: 600; color: white;">Extend Item Filter to Modals</div>
+                    <div style="font-size: 13px; color: #64748b; margin-top: 4px;">When searching by item, opening a stockpile will automatically hide items that don't match your search.</div>
+                </div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="settingExtendFilter" onchange="toggleSetting('extend_filter_to_modal', this.checked)">
                     <span class="slider"></span>
                 </label>
             </div>

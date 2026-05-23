@@ -6,6 +6,7 @@ import { StockpileManager } from './features/StockpileManager.js';
 import { InventoryManager } from './features/InventoryManager.js';
 import { UploadManager } from './features/UploadManager.js';
 import { UIManager } from './ui/UIManager.js';
+import { GlobalInventoryManager } from './features/GlobalInventoryManager.js';
 
 // Initialize Settings
 Settings.loadSettings();
@@ -20,6 +21,14 @@ window.onload = async function() {
         const { data: { session }, error } = await supabaseClient.auth.getSession();
         if (error) console.error("Get session error:", error);
         AuthManager.handleSessionState(session);
+
+        // Search global item
+        const sGlobal = document.getElementById('searchGlobalItem');
+        if (sGlobal) {
+            sGlobal.addEventListener('input', () => {
+                GlobalInventoryManager.renderGlobalTable();
+            });
+        }
     } catch (err) {
         console.error("Initialization error:", err);
     }
@@ -42,12 +51,14 @@ window.toggleSetting = (key, value) => {
     Settings.toggleSetting(key, value);
     DashboardManager.renderAll();
 };
+window.DashboardManager = DashboardManager;
 
 window.actionTogglePinnedFromModal = (e) => StockpileManager.actionTogglePinnedFromModal(e);
 window.actionRenameFromModal = (e) => StockpileManager.actionRenameFromModal(e);
 window.actionCopyScodeFromModal = (e) => StockpileManager.actionCopyScodeFromModal(e);
 window.inlineEditTarget = (btn, id, itemName, target) => InventoryManager.inlineEditTarget(btn, id, itemName, target);
 window.toggleGoalsHex = (id) => DashboardManager.toggleGoalsHex(id);
+window.GlobalInventoryManager = GlobalInventoryManager;
 window.toggleMarkMissingItem = (btn, itemName) => InventoryManager.toggleMarkMissingItem(btn, itemName);
 window.signOut = () => AuthManager.signOut();
 

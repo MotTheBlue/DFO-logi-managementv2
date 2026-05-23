@@ -77,6 +77,7 @@ export class AuthManager {
                 } else if (State.globalUserRole === 'elevated') {
                     roleText = 'Manager';
                     roleClass = 'role-manager';
+                    clickAttr = `onclick="window.location.href='http://127.0.0.1:5500/admin/admin_offline.html'"`;
                 }
 
                 if (userBadge) {
@@ -95,6 +96,9 @@ export class AuthManager {
                     let fCheck = document.getElementById('facilityUploadBtn');
                     if (fCheck) fCheck.style.display = 'none';
                 }
+
+                const giCard = document.getElementById('globalInventoryCard');
+                if (giCard) giCard.style.display = 'block';
 
                 document.querySelectorAll('.filters input, .filters select').forEach(el => el.disabled = false);
 
@@ -122,8 +126,14 @@ export class AuthManager {
                 const ftb = document.getElementById('facilityTableBody');
                 if (ftb) ftb.innerHTML = '';
 
+                const giCard = document.getElementById('globalInventoryCard');
+                if (giCard) giCard.style.display = 'none';
+
                 const goalsSection = document.getElementById('goalsSection');
                 if (goalsSection) goalsSection.style.display = 'none';
+                
+                const pinnedItemsSection = document.getElementById('pinnedItemsSection');
+                if (pinnedItemsSection) pinnedItemsSection.style.display = 'none';
             }
         } catch (error) {
             console.error("Error in handleSessionState:", error);

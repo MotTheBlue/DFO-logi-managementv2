@@ -69,25 +69,29 @@ export class UploadManager {
         }
         
         const isPublic = name.toLowerCase().includes("public");
+        const uploaderName = State.globalUser?.user_metadata?.full_name || State.globalUser?.user_metadata?.name || 'User';
+        let existingSp = State.globalStockpiles.find(s => s.hex === hex && s.poi === poi && s.type === type && s.name === name && !!s.is_facility === isFacility);
+        
         let scode = null;
         if (!isPublic) {
-            let validCode = false;
-            while (!validCode) {
-                scode = await UIManager.customPrompt("This is a private/regiment stockpile. Please enter a 6-digit access code:", "");
-                if (scode === null) {
-                    UIManager.showToast("Upload cancelled.", "info");
-                    return; // user cancelled
-                }
-                if (/^\d{6}$/.test(scode)) {
-                    validCode = true;
-                } else {
-                    await UIManager.customPrompt("Invalid code! It must be exactly 6 digits. Press Confirm to try again.", "");
+            if (existingSp) {
+                scode = existingSp.scode;
+            } else {
+                let validCode = false;
+                while (!validCode) {
+                    scode = await UIManager.customPrompt("This is a private/regiment stockpile. Please enter a 6-digit access code:", "");
+                    if (scode === null) {
+                        UIManager.showToast("Upload cancelled.", "info");
+                        return; // user cancelled
+                    }
+                    if (/^\d{6}$/.test(scode)) {
+                        validCode = true;
+                    } else {
+                        await UIManager.customPrompt("Invalid code! It must be exactly 6 digits. Press Confirm to try again.", "");
+                    }
                 }
             }
         }
-        
-        const uploaderName = State.globalUser?.user_metadata?.full_name || State.globalUser?.user_metadata?.name || 'User';
-        let existingSp = State.globalStockpiles.find(s => s.hex === hex && s.poi === poi && s.type === type && s.name === name && !!s.is_facility === isFacility);
         
         if (existingSp) {
             let existingInv = State.globalInventories[existingSp.id] || [];

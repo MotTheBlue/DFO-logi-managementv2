@@ -8,6 +8,10 @@ import { DragDropManager } from './DragDropManager.js';
 import { InventoryManager } from '../features/InventoryManager.js';
 
 export class DashboardManager {
+    static currentSort = {
+        tableBody: { column: 'date', direction: 'desc' },
+        facilityTableBody: { column: 'date', direction: 'desc' }
+    };
     
     static populateTable(data, targetBodyId = 'tableBody') {
         const tbody = document.getElementById(targetBodyId);
@@ -55,38 +59,122 @@ export class DashboardManager {
         const hex = hexEl.value.toLowerCase();
         const poi = document.getElementById('searchPOI').value.toLowerCase();
         const name = document.getElementById('searchName').value.toLowerCase();
-        const type = document.getElementById('searchType').value;
+        const itemSearchEl = document.getElementById('searchItem');
+        const itemSearch = itemSearchEl ? itemSearchEl.value.toLowerCase() : "";
 
-        const filteredNormal = State.globalStockpiles.filter(sp => {
-            return !sp.is_facility &&
-                   sp.hex.toLowerCase().includes(hex) &&
-                   sp.poi.toLowerCase().includes(poi) &&
-                   (sp.name.toLowerCase().includes(name) || (sp.display_name && sp.display_name.toLowerCase().includes(name))) &&
-                   (type === "" || sp.type === type);
+        let filteredNormal = State.globalStockpiles.filter(sp => {
+            if (sp.is_facility) return false;
+            if (!sp.hex.toLowerCase().includes(hex)) return false;
+            if (!sp.poi.toLowerCase().includes(poi)) return false;
+            if (!(sp.name.toLowerCase().includes(name) || (sp.display_name && sp.display_name.toLowerCase().includes(name)))) return false;
+            
+            if (itemSearch !== "") {
+                const inv = State.globalInventories[sp.id] || [];
+                const hasItem = inv.some(i => i.name.toLowerCase().includes(itemSearch) && parseInt(i.qty) > 0);
+                if (!hasItem) return false;
+            }
+            return true;
         });
+
+        filteredNormal = this.applySort(filteredNormal, 'tableBody');
         this.populateTable(filteredNormal, 'tableBody');
+        this.updateSortIcons('tableBody');
 
         const fHexEl = document.getElementById('searchFacilityHex');
         if (fHexEl) {
             const fHex = fHexEl.value.toLowerCase();
             const fPoi = document.getElementById('searchFacilityPOI').value.toLowerCase();
             const fName = document.getElementById('searchFacilityName').value.toLowerCase();
-            const fType = document.getElementById('searchFacilityType').value;
+            const fItemSearchEl = document.getElementById('searchFacilityItem');
+            const fItemSearch = fItemSearchEl ? fItemSearchEl.value.toLowerCase() : "";
 
-            const filteredFacility = State.globalStockpiles.filter(sp => {
-                return sp.is_facility &&
-                       sp.hex.toLowerCase().includes(fHex) &&
-                       sp.poi.toLowerCase().includes(fPoi) &&
-                       (sp.name.toLowerCase().includes(fName) || (sp.display_name && sp.display_name.toLowerCase().includes(fName))) &&
-                       (fType === "" || sp.type === fType);
+            let filteredFacility = State.globalStockpiles.filter(sp => {
+                if (!sp.is_facility) return false;
+                if (!sp.hex.toLowerCase().includes(fHex)) return false;
+                if (!sp.poi.toLowerCase().includes(fPoi)) return false;
+                if (!(sp.name.toLowerCase().includes(fName) || (sp.display_name && sp.display_name.toLowerCase().includes(fName)))) return false;
+                
+                if (fItemSearch !== "") {
+                    const inv = State.globalInventories[sp.id] || [];
+                    const hasItem = inv.some(i => i.name.toLowerCase().includes(fItemSearch) && parseInt(i.qty) > 0);
+                    if (!hasItem) return false;
+                }
+                return true;
             });
+            
+            filteredFacility = this.applySort(filteredFacility, 'facilityTableBody');
             this.populateTable(filteredFacility, 'facilityTableBody');
+            this.updateSortIcons('facilityTableBody');
         }
+    }
+
+    static actionSort(targetBodyId, column) {
+        let current = this.currentSort[targetBodyId];
+        if (current.column === column) {
+            current.direction = current.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            current.column = column;
+            current.direction = 'asc';
+        }
+        this.applyFilters();
+    }
+
+    static applySort(data, targetBodyId) {
+        let sortConfig = this.currentSort[targetBodyId];
+        if (!sortConfig) return data;
+        
+        return data.sort((a, b) => {
+            let valA, valB;
+            switch(sortConfig.column) {
+                case 'hex':
+                    valA = a.hex.toLowerCase(); valB = b.hex.toLowerCase(); break;
+                case 'poi':
+                    valA = a.poi.toLowerCase(); valB = b.poi.toLowerCase(); break;
+                case 'type':
+                    valA = a.type.toLowerCase(); valB = b.type.toLowerCase(); break;
+                case 'name':
+                    valA = (a.display_name || a.name).toLowerCase(); 
+                    valB = (b.display_name || b.name).toLowerCase(); 
+                    break;
+                case 'uploader':
+                    valA = (a.uploaded_by || "").toLowerCase(); 
+                    valB = (b.uploaded_by || "").toLowerCase(); 
+                    break;
+                case 'date':
+                    valA = new Date(a.last_modified).getTime() || 0; 
+                    valB = new Date(b.last_modified).getTime() || 0; 
+                    break;
+                default: return 0;
+            }
+            
+            if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
+            if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
+            return 0;
+        });
+    }
+
+    static updateSortIcons(targetBodyId) {
+        const columns = ['hex', 'poi', 'type', 'name', 'uploader', 'date'];
+        columns.forEach(col => {
+            const iconEl = document.getElementById(`sort-${targetBodyId}-${col}`);
+            if (iconEl) {
+                if (this.currentSort[targetBodyId].column === col) {
+                    iconEl.innerHTML = this.currentSort[targetBodyId].direction === 'asc' ? ' ▲' : ' ▼';
+                } else {
+                    iconEl.innerHTML = '';
+                }
+            }
+        });
     }
 
     static renderAll() {
         this.populateGoals();
         this.applyFilters();
+        
+        // Render Global Inventory
+        if (window.GlobalInventoryManager) {
+            window.GlobalInventoryManager.computeGlobalInventory();
+        }
         
         // Automatically re-render modal if it's currently open
         if (State.currentModalId && document.getElementById('invModal').style.display === 'flex') {
@@ -239,24 +327,14 @@ export class DashboardManager {
     }
 
     static attachEventListeners() {
-        ['searchHex', 'searchPOI', 'searchName'].forEach(id => {
-            const el = document.getElementById(id);
-            if(el) el.addEventListener('input', () => this.applyFilters());
-        });
-        
-        ['searchType'].forEach(id => {
-            const el = document.getElementById(id);
-            if(el) el.addEventListener('change', () => this.applyFilters());
-        });
-
-        ['searchFacilityHex', 'searchFacilityPOI', 'searchFacilityName'].forEach(id => {
+        ['searchHex', 'searchPOI', 'searchName', 'searchItem'].forEach(id => {
             const el = document.getElementById(id);
             if(el) el.addEventListener('input', () => this.applyFilters());
         });
 
-        ['searchFacilityType'].forEach(id => {
+        ['searchFacilityHex', 'searchFacilityPOI', 'searchFacilityName', 'searchFacilityItem'].forEach(id => {
             const el = document.getElementById(id);
-            if(el) el.addEventListener('change', () => this.applyFilters());
+            if(el) el.addEventListener('input', () => this.applyFilters());
         });
     }
 }
