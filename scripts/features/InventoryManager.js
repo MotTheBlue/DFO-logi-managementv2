@@ -8,6 +8,41 @@ export class InventoryManager {
     static markedMissingItems = new Set();
     static hasShownTargetToast = false;
 
+    static aggregateInventory(rawInv) {
+        let itemMap = {};
+        rawInv.forEach(item => {
+            let originalQty = parseInt(item.qty) || 0;
+            let qty = originalQty;
+            let isCrate = false;
+            let itemName = item.name ? String(item.name).trim() : "Unknown Item";
+            
+            let crateMultiplier = State.globalItemsConfig[itemName] || 1;
+            if (crateMultiplier > 1) {
+                let baseName = itemName;
+                let lower = baseName.toLowerCase();
+                if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+                else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+                
+                if (baseName !== itemName && baseName.length > 0) {
+                    itemName = baseName;
+                    qty = originalQty * crateMultiplier;
+                    isCrate = true;
+                }
+            }
+            
+            if (!itemMap[itemName]) {
+                itemMap[itemName] = { name: itemName, qty: 0, individualQty: 0, cratedQty: 0, target: parseInt(item.target) || 0, _isNewMarked: item._isNewMarked };
+            }
+            
+            itemMap[itemName].qty += qty;
+            if (isCrate) itemMap[itemName].cratedQty += originalQty;
+            else itemMap[itemName].individualQty += originalQty;
+            if (parseInt(item.target) > 0) itemMap[itemName].target = parseInt(item.target);
+            if (item._isNewMarked) itemMap[itemName]._isNewMarked = true;
+        });
+        return Object.values(itemMap);
+    }
+
     static openInventory(id, name, type) {
         const mod = document.getElementById('invModal');
         if (!mod) return;
@@ -15,28 +50,67 @@ export class InventoryManager {
         State.setModalInfo(id, name, type);
 
         const headerActions = document.getElementById('modalHeaderActions');
-        let pinBtn = State.globalUserRole === 'elevated' 
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let isUserOrHigher = hasManagerAccess || State.globalUserRole === 'user';
+        
+        let pinBtn = hasManagerAccess 
             ? `<button class="btn-icon" onclick="actionTogglePinnedFromModal(event)" title="Toggle Pin">📌</button>` 
             : '';
         
-        let titleHtml = State.globalUserRole === 'elevated' 
+        let titleHtml = hasManagerAccess 
             ? `<span class="editable-title" onclick="actionRenameFromModal(event)" title="Click to rename">${UIManager.escapeHtml(name)}</span>`
             : `<span>${UIManager.escapeHtml(name)}</span>`;
             
+        let canDelete = State.globalUserRole === 'admin';
+        let deleteBtn = canDelete 
+            ? `<button class="btn-icon" onclick="actionDeleteStockpileFromModal(event)" title="Delete Stockpile" style="color: #ef4444;">🗑️</button>` 
+            : '';
+
+        let copyScodeBtn = isUserOrHigher
+            ? `<button class="btn-icon" onclick="actionCopyScodeFromModal(event)" title="Copy Scode">📋</button>`
+            : '';
+            
+        let managerSettingsMenu = '';
+        if (hasManagerAccess) {
+            let sp = State.globalStockpiles.find(s => s.id === id);
+            let isHidden = sp ? !!sp.hidden : false;
+            
+            let deleteBtnHtml = '';
+            if (canDelete) {
+                deleteBtnHtml = `<button class="btn-icon" style="color: #fca5a5;" title="Delete Stockpile" onclick="actionDeleteStockpileFromModal(event)">🗑️</button>`;
+            }
+
+            let hiddenIcon = isHidden ? '🔒' : '👁️‍🗨️';
+            let hiddenTitle = isHidden ? 'Make Public' : 'Restrict to Managers';
+
+            managerSettingsMenu = `
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <button class="btn-icon" onclick="toggleManagerMenu()" title="Manager Settings">⚙️</button>
+                    <div id="managerMenuDropdown" style="display:none; align-items:center; gap:8px;">
+                        <button class="btn-icon" style="color: var(--accent);" title="Edit SCode" onclick="actionEditScodeFromModal(event)">✏️</button>
+                        ${deleteBtnHtml}
+                        <button class="btn-icon" title="${hiddenTitle}" onclick="actionToggleHiddenFromModal(event)" id="modalHiddenToggleBtn">${hiddenIcon}</button>
+                        <button class="btn-icon" title="Future Feature Template">➕</button>
+                    </div>
+                </div>
+            `;
+        }
+
         headerActions.innerHTML = `
             <div style="display:flex; align-items:center; gap:8px;">
                 ${pinBtn}
-                <button class="btn-icon" onclick="actionCopyScodeFromModal(event)" title="Copy Scode">📋</button>
+                ${copyScodeBtn}
+                ${managerSettingsMenu}
             </div>
-            <h3 style="margin:0; font-weight:600;">${titleHtml} Contents</h3>
+            <h3 style="margin:0; font-weight:600; margin-left: 5px;">${titleHtml} Contents</h3>
         `;
 
         const massTargetBtnContainer = document.getElementById('massTargetBtnContainer');
         if (massTargetBtnContainer) {
-            massTargetBtnContainer.style.display = (State.globalUserRole === 'elevated') ? 'flex' : 'none';
+            massTargetBtnContainer.style.display = hasManagerAccess ? 'flex' : 'none';
         }
         
-        const inv = State.globalInventories[id] || [];
+        const inv = InventoryManager.aggregateInventory(State.globalInventories[id] || []);
         let html = '';
         let visibleCount = 0;
         
@@ -51,7 +125,16 @@ export class InventoryManager {
             }
         }
         
-        inv.forEach(item => {
+        let sortedInv = [...inv].sort((a, b) => {
+            let aPrio = State.globalItemSettings[a.name]?.priority || 0;
+            let bPrio = State.globalItemSettings[b.name]?.priority || 0;
+            let sortAPrio = aPrio === 0 ? 99 : aPrio;
+            let sortBPrio = bPrio === 0 ? 99 : bPrio;
+            if (sortAPrio !== sortBPrio) return sortAPrio - sortBPrio;
+            return String(a.name).localeCompare(String(b.name));
+        });
+
+        sortedInv.forEach(item => {
             if (searchTerm !== "" && !item.name.toLowerCase().includes(searchTerm)) return;
 
             let q = parseInt(item.qty) || 0;
@@ -65,22 +148,37 @@ export class InventoryManager {
             }
             
             visibleCount++;
-            let qtyDisplay = `<span class="inv-qty">${item.qty}</span>`;
-            if (t > 0) {
-                qtyDisplay = `<div class="inv-qty target-text">
-                    <span class="qty-current">${item.qty}</span> / 
-                    <span class="qty-target">${item.target}</span>
-                </div>`;
-            }
+            let qtyDisplay = `<span class="inv-qty" style="color: white;">${item.qty}</span>`;
             
             let safeName = UIManager.escapeHtml(item.name);
             let targetBtnHtml = '';
-            if (State.globalUserRole === 'elevated') {
+            if (hasManagerAccess) {
                 targetBtnHtml = `<button class="btn-icon" onclick="inlineEditTarget(this, '${id}', '${safeName}', '${item.target}')" style="margin-left:12px; padding:4px 8px; font-size:11px;">Target</button>`;
             }
             
-            html += `<div class="inv-item">
-                <span style="display:flex; align-items:center;">${item.name} ${warningHtml}</span> 
+            if (t > 0) {
+                let statusClass = q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under';
+                qtyDisplay = `<span class="goal-text ${statusClass}">${q} / ${t}</span>`;
+            }
+            
+            let prio = State.globalItemSettings[item.name]?.priority || 0;
+            let pClass = prio > 0 ? `priority-${prio}` : '';
+            let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
+            
+            let breakdown = '';
+            if (item.cratedQty > 0 && item.individualQty > 0) {
+                breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.individualQty.toLocaleString()} Individual • ${item.cratedQty.toLocaleString()} Crates</div>`;
+            } else if (item.cratedQty > 0) {
+                breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.cratedQty.toLocaleString()} Crates</div>`;
+            }
+
+            html += `<div class="inv-item ${prio > 0 ? `has-priority ${pClass}-border` : ''}">
+                <div style="display:flex; flex-direction:column; flex:1;">
+                    <span style="color: white; font-weight: 500;">
+                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${item.name} ${warningHtml}
+                    </span>
+                    ${breakdown}
+                </div>
                 <div class="qty-box">
                     ${qtyDisplay}
                     ${targetBtnHtml}
@@ -96,7 +194,8 @@ export class InventoryManager {
     }
 
     static inlineEditTarget(btn, id, itemName, currentTarget) {
-        if (State.globalUserRole !== 'elevated') { UIManager.showToast("Action restricted.", "error"); return; }
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        if (!hasManagerAccess) { UIManager.showToast("Action restricted.", "error"); return; }
         
         if (!this.hasShownTargetToast) {
             UIManager.showToast(`Set target (0 or empty to remove)`, "info");
@@ -148,7 +247,8 @@ export class InventoryManager {
     }
 
     static openTargetManager() {
-        if (State.globalUserRole !== 'elevated') { UIManager.showToast("Action restricted.", "error"); return; }
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        if (!hasManagerAccess) { UIManager.showToast("Action restricted.", "error"); return; }
         if (!State.currentModalId || !State.currentModalType) return;
         
         this.markedMissingItems.clear();

@@ -17,6 +17,7 @@ DashboardManager.attachEventListeners();
 
 // Window load and Auth State Change
 window.onload = async function() { 
+    UIManager.initClocks();
     try {
         const { data: { session }, error } = await supabaseClient.auth.getSession();
         if (error) console.error("Get session error:", error);
@@ -26,8 +27,13 @@ window.onload = async function() {
         const sGlobal = document.getElementById('searchGlobalItem');
         if (sGlobal) {
             sGlobal.addEventListener('input', () => {
-                GlobalInventoryManager.renderGlobalTable();
+                GlobalInventoryManager.renderAll();
             });
+        }
+        
+        let dpToggle = document.getElementById('toggleDynamicPriority');
+        if (dpToggle) {
+            dpToggle.checked = State.globalSettings && State.globalSettings['dynamic_priority'] === 'true';
         }
     } catch (err) {
         console.error("Initialization error:", err);
@@ -56,6 +62,8 @@ window.DashboardManager = DashboardManager;
 window.actionTogglePinnedFromModal = (e) => StockpileManager.actionTogglePinnedFromModal(e);
 window.actionRenameFromModal = (e) => StockpileManager.actionRenameFromModal(e);
 window.actionCopyScodeFromModal = (e) => StockpileManager.actionCopyScodeFromModal(e);
+window.actionEditScodeFromModal = (e) => StockpileManager.actionEditScodeFromModal(e);
+window.actionDeleteStockpileFromModal = (e) => StockpileManager.actionDeleteStockpileFromModal(e);
 window.inlineEditTarget = (btn, id, itemName, target) => InventoryManager.inlineEditTarget(btn, id, itemName, target);
 window.toggleGoalsHex = (id) => DashboardManager.toggleGoalsHex(id);
 window.GlobalInventoryManager = GlobalInventoryManager;
@@ -86,3 +94,14 @@ window.onclick = function(event) {
         event.target.style.display = "none";
     }
 };
+
+window.toggleTutorial = (id) => { const el = document.getElementById(id); if(el) el.style.display = el.style.display === 'none' ? 'block' : 'none'; };
+
+window.toggleManagerMenu = () => { const el = document.getElementById('managerMenuDropdown'); if(el) el.style.display = el.style.display === 'none' ? 'flex' : 'none'; };
+
+window.actionToggleHiddenFromModal = (e) => StockpileManager.actionToggleHiddenFromModal(e);
+
+import { ApprovalManager } from './features/ApprovalManager.js';
+window.ApprovalManager = ApprovalManager;
+window.openApprovals = () => ApprovalManager.openApprovals();
+

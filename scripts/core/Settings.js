@@ -1,6 +1,6 @@
 export class SettingsManager {
     constructor() {
-        this.logiPreferences = { group_hex: false, enable_reordering: false, hexOrder: [], cardOrder: {}, extend_filter_to_modal: false };
+        this.logiPreferences = { group_hex: true, enable_reordering: false, hexOrder: [], cardOrder: {}, extend_filter_to_modal: true };
         this.onChangeCallbacks = [];
     }
 

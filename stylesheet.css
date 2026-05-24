@@ -11,6 +11,16 @@
     --danger: #ef4444;
     --danger-hover: #dc2626;
     --warning: #f59e0b;
+    --prio-1: #ef4444;
+    --prio-1-bg: rgba(239, 68, 68, 0.1);
+    --prio-2: #f97316;
+    --prio-2-bg: rgba(249, 115, 22, 0.1);
+    --prio-3: #eab308;
+    --prio-3-bg: rgba(234, 179, 8, 0.1);
+    --prio-4: #22c55e;
+    --prio-4-bg: rgba(34, 197, 94, 0.1);
+    --prio-5: #3b82f6;
+    --prio-5-bg: rgba(59, 130, 246, 0.1);
 }
 
 body { 
@@ -105,7 +115,7 @@ select {
 }
 
 /* Goals Dashboard */
-.goals-container { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }
+.goals-container { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; margin-bottom: 20px; }
 .goal-card { 
     background: rgba(245, 158, 11, 0.05); border: 1px solid rgba(245, 158, 11, 0.2); 
     padding: 15px; border-radius: 10px; flex: 1; min-width: 250px; 
@@ -139,7 +149,7 @@ select {
 }
 .reorder-enabled .draggable-hex .goals-hex-header:active { cursor: grabbing; }
 .goals-hex-header:hover { background: rgba(15,23,42,1); }
-.goals-hex-content { padding: 15px; display: flex; flex-wrap: wrap; gap: 15px; }
+.goals-hex-content { padding: 15px; display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-start; }
 
 .goal-card-facility {
     background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2);
@@ -192,6 +202,29 @@ tr.pinned-row td:first-child { border-left: 4px solid var(--warning); }
 .dropdown-content a { color: var(--text-primary); padding: 12px 16px; text-decoration: none; display: block; font-size: 14px; }
 .dropdown-content a:hover { background-color: rgba(255,255,255,0.1); }
 .show-menu { display: block; }
+
+/* Priority Styles */
+.priority-1 { color: var(--prio-1); }
+.priority-1-border { border-left: 2px solid var(--prio-1) !important; padding-left: 6px; }
+
+.priority-2 { color: var(--prio-2); }
+.priority-2-border { border-left: 2px solid var(--prio-2) !important; padding-left: 6px; }
+
+.priority-3 { color: var(--prio-3); }
+.priority-3-border { border-left: 2px solid var(--prio-3) !important; padding-left: 6px; }
+
+.priority-4 { color: var(--prio-4); }
+.priority-4-border { border-left: 2px solid var(--prio-4) !important; padding-left: 6px; }
+
+.priority-5 { color: var(--prio-5); }
+.priority-5-border { border-left: 2px solid var(--prio-5) !important; padding-left: 6px; }
+
+.priority-num {
+    font-weight: bold;
+    display: inline-block;
+    min-width: 16px;
+    text-align: center;
+}
 
 /* Custom Modals */
 .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.8); align-items:center; justify-content:center; backdrop-filter: blur(4px); }

@@ -49,21 +49,26 @@ export class UploadManager {
             parsedItemNames.push(itemName);
         }
         
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+
         if (!State.globalTemplates[type]) {
-            if (State.globalUserRole !== 'elevated') {
-                UIManager.showToast(`Validation Failed: Unknown data type '${type}'. Only Elevated users can register new stockpile types.`, "error");
-                return;
+            if (hasManagerAccess) {
+                const { error: tErr } = await supabaseClient.from('templates').insert({ type: type, items: parsedItemNames });
+                if (tErr) { UIManager.showToast("Error creating template: " + tErr.message, "error"); return; }
+                State.globalTemplates[type] = parsedItemNames;
+                UIManager.showToast(`Created new validation template for type: ${type}`, "success");
+            } else {
+                UIManager.showToast(`Warning: '${type}' is a new custom type and will require manager review.`, "info");
             }
-            const { error: tErr } = await supabaseClient.from('templates').insert({ type: type, items: parsedItemNames });
-            if (tErr) { UIManager.showToast("Error creating template: " + tErr.message, "error"); return; }
-            State.globalTemplates[type] = parsedItemNames;
-            UIManager.showToast(`Created new validation template for type: ${type}`, "success");
         } else {
             let templateItems = State.globalTemplates[type];
             for (let item of parsedItemNames) {
                 if (!templateItems.includes(item)) {
-                    UIManager.showToast(`Validation Failed: '${item}' is not a valid item for a '${type}' stockpile.`, "error");
-                    return;
+                    if (hasManagerAccess) {
+                        UIManager.showToast(`Validation Failed: '${item}' is not a valid item for a '${type}' stockpile.`, "error");
+                        return;
+                    }
+                    // For standard users, we just let it go to pending for review
                 }
             }
         }
@@ -124,18 +129,44 @@ export class UploadManager {
         } else {
             const newSp = {
                 hex: hex, poi: poi, type: type, name: name, coords: coords,
-                pinned: isFacility ? true : false, uploaded_by: uploaderName, inventory: parsedItems, is_facility: isFacility,
-                scode: scode
+                is_facility: isFacility, scode: scode, inventory: parsedItems,
+                uploaded_by: uploaderName
             };
             
-            const { error } = await supabaseClient.from('stockpiles').insert(newSp);
-            
-            if (error) UIManager.showToast("Failed to upload: " + error.message, "error");
-            else {
-                UIManager.showToast(`Created new ${isFacility ? 'facility' : 'stockpile'}: ${name}`, "success");
-                document.getElementById('uploadModal').style.display = 'none';
-                document.getElementById('csvInput').value = '';
-                DatabaseManager.fetchDatabase(); 
+            if (hasManagerAccess) {
+                newSp.pinned = isFacility ? true : false;
+                const { error } = await supabaseClient.from('stockpiles').insert(newSp);
+                
+                if (error) UIManager.showToast("Failed to upload: " + error.message, "error");
+                else {
+                    UIManager.showToast(`Created new ${isFacility ? 'facility' : 'stockpile'}: ${name}`, "success");
+                    document.getElementById('uploadModal').style.display = 'none';
+                    document.getElementById('csvInput').value = '';
+                    DatabaseManager.fetchDatabase(); 
+                }
+            } else {
+                // Check if they already have 2 or more pending
+                if (State.globalUser && State.globalUser.id) {
+                    const { count, error: countErr } = await supabaseClient
+                        .from('pending_stockpiles')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('uploader_id', State.globalUser.id);
+                        
+                    if (count >= 2) {
+                        UIManager.showToast("You have reached the maximum limit of 2 pending stockpile uploads. Wait for manager approval.", "error");
+                        return;
+                    }
+                }
+
+                newSp.uploader_id = State.globalUser?.id;
+                const { error } = await supabaseClient.from('pending_stockpiles').insert(newSp);
+                
+                if (error) UIManager.showToast("Failed to submit to pending queue: " + error.message, "error");
+                else {
+                    UIManager.showToast(`Submitted ${name} for manager approval!`, "success");
+                    document.getElementById('uploadModal').style.display = 'none';
+                    document.getElementById('csvInput').value = '';
+                }
             }
         }
     }

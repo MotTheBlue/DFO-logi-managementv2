@@ -106,6 +106,7 @@ export class DashboardManager {
             this.populateTable(filteredFacility, 'facilityTableBody');
             this.updateSortIcons('facilityTableBody');
         }
+        this.populateGoals();
     }
 
     static actionSort(targetBodyId, column) {
@@ -189,10 +190,32 @@ export class DashboardManager {
         if (!container || !section) return;
         container.innerHTML = '';
         
+        const hexEl = document.getElementById('searchHex');
+        const searchHex = hexEl ? hexEl.value.toLowerCase() : "";
+        const searchPOIEl = document.getElementById('searchPOI');
+        const searchPOI = searchPOIEl ? searchPOIEl.value.toLowerCase() : "";
+        const searchNameEl = document.getElementById('searchName');
+        const searchName = searchNameEl ? searchNameEl.value.toLowerCase() : "";
+        const searchItemEl = document.getElementById('searchItem');
+        const searchItem = searchItemEl ? searchItemEl.value.toLowerCase() : "";
+
         let targetStockpiles = State.globalStockpiles.filter(sp => {
             if (!sp.pinned) return false;
+
+            if (searchHex && !sp.hex.toLowerCase().includes(searchHex)) return false;
+            if (searchPOI && !sp.poi.toLowerCase().includes(searchPOI)) return false;
+            if (searchName && !(sp.name.toLowerCase().includes(searchName) || (sp.display_name && sp.display_name.toLowerCase().includes(searchName)))) return false;
+
             const inv = State.globalInventories[sp.id] || [];
-            return inv.some(i => parseInt(i.target) > 0);
+            let hasTargets = inv.some(i => parseInt(i.target) > 0);
+            if (!hasTargets) return false;
+
+            if (searchItem) {
+                const hasSearchedItem = inv.some(i => i.name.toLowerCase().includes(searchItem));
+                if (!hasSearchedItem) return false;
+            }
+
+            return true;
         });
         
         if (targetStockpiles.length === 0) {
@@ -203,8 +226,18 @@ export class DashboardManager {
         section.style.display = 'block';
 
         const renderCard = (sp, hexSafe) => {
-            const inv = State.globalInventories[sp.id] || [];
-            const targetItems = inv.filter(i => parseInt(i.target) > 0);
+            let inv = InventoryManager.aggregateInventory(State.globalInventories[sp.id] || []);
+            let targetItems = inv.filter(i => parseInt(i.target) > 0);
+            
+            targetItems.sort((a, b) => {
+                let aPrio = State.globalItemSettings[a.name]?.priority || 0;
+                let bPrio = State.globalItemSettings[b.name]?.priority || 0;
+                let sortAPrio = aPrio === 0 ? 99 : aPrio;
+                let sortBPrio = bPrio === 0 ? 99 : bPrio;
+                if (sortAPrio !== sortBPrio) return sortAPrio - sortBPrio;
+                return String(a.name).localeCompare(String(b.name));
+            });
+            
             let cardClass = sp.is_facility ? "goal-card goal-card-facility" : "goal-card";
             let enableDrag = Settings.get('enable_reordering');
             let dragAttr = enableDrag ? `draggable="true"` : ``;
@@ -218,8 +251,24 @@ export class DashboardManager {
                 let q = parseInt(item.qty) || 0;
                 let t = parseInt(item.target);
                 let statusClass = q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under';
-                cardHtml += `<div class="goal-item">
-                    <span>${UIManager.escapeHtml(item.name)}</span>
+                let prio = State.globalItemSettings[item.name]?.priority || 0;
+                let pClass = prio > 0 ? `priority-${prio}` : '';
+                let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
+                
+                let breakdown = '';
+                if (item.cratedQty > 0 && item.individualQty > 0) {
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.individualQty.toLocaleString()} Individual • ${item.cratedQty.toLocaleString()} Crates</div>`;
+                } else if (item.cratedQty > 0) {
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.cratedQty.toLocaleString()} Crates</div>`;
+                }
+
+                cardHtml += `<div class="goal-item ${prio > 0 ? `has-priority ${pClass}-border` : ''}">
+                    <div style="display:flex; flex-direction:column; flex:1;">
+                        <span style="color: white;">
+                            ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${UIManager.escapeHtml(item.name)}
+                        </span>
+                        ${breakdown}
+                    </div>
                     <span class="goal-text ${statusClass}">${q} / ${t}</span>
                 </div>`;
             });
@@ -236,19 +285,26 @@ export class DashboardManager {
                 hexGroups[hexKey].push(sp);
             });
             
-            let sortedHexes = Object.keys(hexGroups);
+            let sortedHexes = Object.keys(hexGroups).filter(h => h !== "Facility");
             let hexOrder = Settings.get('hexOrder');
+            
             if (hexOrder && hexOrder.length > 0) {
                 sortedHexes.sort((a, b) => {
                     let aSafe = UIManager.escapeHtml(a).replace(/[^a-zA-Z0-9]/g, '-');
                     let bSafe = UIManager.escapeHtml(b).replace(/[^a-zA-Z0-9]/g, '-');
                     let idxA = hexOrder.indexOf(aSafe);
                     let idxB = hexOrder.indexOf(bSafe);
-                    if (idxA === -1 && idxB === -1) return 0;
+                    if (idxA === -1 && idxB === -1) return a.localeCompare(b);
                     if (idxA === -1) return 1;
                     if (idxB === -1) return -1;
                     return idxA - idxB;
                 });
+            } else {
+                sortedHexes.sort((a, b) => a.localeCompare(b));
+            }
+            
+            if (hexGroups["Facility"]) {
+                sortedHexes.unshift("Facility");
             }
             let html = '';
             let dragAttr = Settings.get('enable_reordering') ? `draggable="true"` : ``;
@@ -277,6 +333,14 @@ export class DashboardManager {
                         if (idxB === -1) return -1;
                         return idxA - idxB;
                     });
+                } else {
+                    sortedCards.sort((a, b) => {
+                        let invA = State.globalInventories[a.id] || [];
+                        let targetsA = invA.filter(i => parseInt(i.target) > 0).length;
+                        let invB = State.globalInventories[b.id] || [];
+                        let targetsB = invB.filter(i => parseInt(i.target) > 0).length;
+                        return targetsB - targetsA;
+                    });
                 }
                     
                 sortedCards.forEach(sp => {
@@ -299,6 +363,14 @@ export class DashboardManager {
                     if (idxA === -1) return 1;
                     if (idxB === -1) return -1;
                     return idxA - idxB;
+                });
+            } else {
+                sortedCards.sort((a, b) => {
+                    let invA = State.globalInventories[a.id] || [];
+                    let targetsA = invA.filter(i => parseInt(i.target) > 0).length;
+                    let invB = State.globalInventories[b.id] || [];
+                    let targetsB = invB.filter(i => parseInt(i.target) > 0).length;
+                    return targetsB - targetsA;
                 });
             }
             sortedCards.forEach(sp => {

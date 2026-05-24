@@ -1,6 +1,7 @@
 import { State } from '../core/State.js';
 import { UIManager } from '../ui/UIManager.js';
 import { supabaseClient } from '../api/SupabaseClient.js';
+import { Settings } from '../core/Settings.js';
 
 export class GlobalInventoryManager {
     static globalItems = [];
@@ -15,11 +16,32 @@ export class GlobalInventoryManager {
             if (!Array.isArray(inv)) return;
             
             inv.forEach(item => {
-                let qty = parseInt(item.qty) || 0;
+                let isCrate = false;
+                let originalQty = parseInt(item.qty) || 0;
+                let qty = originalQty;
                 if (qty <= 0) return;
                 
                 let itemName = item.name ? String(item.name).trim() : "Unknown Item";
                 if (!itemName) itemName = "Unknown Item";
+                
+                // --- CRATE CONVERSION LOGIC ---
+                let crateMultiplier = State.globalItemsConfig[itemName] || 1;
+                if (crateMultiplier > 1) {
+                    let baseName = itemName;
+                    let lower = baseName.toLowerCase();
+                    if (lower.endsWith("(crate)")) {
+                        baseName = baseName.substring(0, baseName.length - 7).trim();
+                    } else if (lower.endsWith("crate")) {
+                        baseName = baseName.substring(0, baseName.length - 5).trim();
+                    }
+                    
+                    if (baseName !== itemName && baseName.length > 0) {
+                        itemName = baseName;
+                        qty = originalQty * crateMultiplier;
+                        isCrate = true;
+                    }
+                }
+                // ------------------------------
                 
                 if (!itemMap[itemName]) {
                     itemMap[itemName] = {
@@ -33,35 +55,97 @@ export class GlobalInventoryManager {
                 
                 // Track location
                 let locName = sp.display_name || sp.name;
-                itemMap[itemName].locations.push({
-                    spName: locName,
-                    hex: sp.hex,
-                    qty: qty
-                });
+                
+                // Merge quantities if the stockpile already exists (e.g. they had both base items and crates in the same stockpile)
+                let existingLoc = itemMap[itemName].locations.find(l => l.spName === locName && l.hex === sp.hex);
+                if (!existingLoc) {
+                    existingLoc = {
+                        spName: locName,
+                        hex: sp.hex,
+                        qty: 0,
+                        individualQty: 0,
+                        cratedQty: 0
+                    };
+                    itemMap[itemName].locations.push(existingLoc);
+                }
+                
+                existingLoc.qty += qty;
+                if (isCrate) {
+                    existingLoc.cratedQty += originalQty;
+                } else {
+                    existingLoc.individualQty += originalQty;
+                }
             });
         });
 
         // Convert map to array
         this.globalItems = Object.values(itemMap);
         this.renderAll();
+        this.renderCrateSettings();
     }
 
     static applyFilters() {
         let searchTerm = "";
         let searchInput = document.getElementById('searchGlobalItem');
-        if (searchInput) {
-            searchTerm = searchInput.value.toLowerCase();
-        }
+        if (searchInput) searchTerm = searchInput.value.toLowerCase();
+        
+        let filterPinned = document.getElementById('filterGlobalPinned')?.checked || false;
+        let filterTarget = document.getElementById('filterGlobalTarget')?.checked || false;
+        let filterPriority = document.getElementById('filterGlobalPriority')?.value || 'any';
 
         let filtered = this.globalItems.filter(item => {
             if (searchTerm !== "") {
                 let lowerName = item.name ? String(item.name).toLowerCase() : "";
                 if (!lowerName.includes(searchTerm)) return false;
             }
+            
+            let s = State.globalItemSettings[item.name];
+            
+            if (filterPinned && (!s || !s.is_pinned)) return false;
+            
+            let target = s ? (parseInt(s.target) || 0) : 0;
+            if (filterTarget && target <= 0) return false;
+            
+            let prio = s ? (s.priority || 0) : 0;
+            if (filterPriority !== 'any') {
+                if (parseInt(filterPriority) !== prio) return false;
+            }
+            
             return true;
         });
 
         return filtered;
+    }
+
+    static toggleDynamicPriority(checkbox) {
+        let isEnabled = checkbox.checked ? 'true' : 'false';
+        State.globalSettings['dynamic_priority'] = isEnabled;
+        
+        supabaseClient.from('global_settings').upsert({
+            key: 'dynamic_priority',
+            value: isEnabled
+        }).then(({ error }) => {
+            if (error) UIManager.showToast("Failed to save dynamic priority setting", "error");
+        });
+        
+        this.renderAll();
+    }
+
+    static getEffectivePriority(item, s) {
+        let isDynamic = State.globalSettings['dynamic_priority'] === 'true';
+        let target = s ? (parseInt(s.target) || 0) : 0;
+        let manualPrio = s ? (s.priority || 0) : 0;
+        let isItemDynamic = s ? (s.is_dynamic !== false) : true;
+        
+        if (isDynamic && isItemDynamic && target > 0) {
+            let progress = item.totalQty / target;
+            if (progress < 0.30) return 1;
+            if (progress < 0.50) return 2;
+            if (progress < 0.70) return 3;
+            if (progress < 0.80) return 4;
+            return 5;
+        }
+        return manualPrio;
     }
 
     static actionSort(column) {
@@ -118,20 +202,43 @@ export class GlobalInventoryManager {
             return;
         }
 
-        let pinnedItems = State.globalTemplates['pinned_items'] || [];
         let html = '';
 
         data.forEach(item => {
-            let isPinned = pinnedItems.includes(item.name);
-            let rowStyle = isPinned ? 'background-color: rgba(16, 185, 129, 0.1); cursor: pointer;' : 'cursor: pointer;';
+            let s = State.globalItemSettings[item.name];
+            let prio = GlobalInventoryManager.getEffectivePriority(item, s);
+            let target = s ? (parseInt(s.target) || 0) : 0;
+            let isPinned = s ? s.is_pinned : false;
             
-            html += `<tr class="data-row" style="${rowStyle}" onclick="GlobalInventoryManager.actionTogglePin(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}')" title="Click to ${isPinned ? 'unpin' : 'pin'}">
+            let pClass = prio > 0 ? `priority-${prio}` : '';
+            let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
+            
+            let rowStyle = prio > 0 ? `background-color: var(--prio-${prio}-bg);` : 
+                           (isPinned ? 'background-color: rgba(16, 185, 129, 0.1);' : '');
+            
+            html += `<tr class="data-row" style="${rowStyle}">
                 <td>
-                    <div style="display:flex; align-items:center;">
+                    <div style="display:flex; align-items:center; color: white;">
+                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}
                         ${UIManager.escapeHtml(item.name)}
                     </div>
                 </td>
-                <td style="font-weight: 600; color: var(--accent);">${item.totalQty.toLocaleString()}</td>
+                <td style="font-weight: 600;">
+                    ${target > 0 
+                        ? `<span class="goal-text ${target > 0 ? (item.totalQty >= target ? 'goal-met' : item.totalQty >= target * 0.5 ? 'goal-halfway' : 'goal-under') : ''}">${item.totalQty.toLocaleString()} / ${target.toLocaleString()}</span>` 
+                        : `<span style="color: white;">${item.totalQty.toLocaleString()}</span>`}
+                </td>
+                <td style="text-align: right;">
+                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px; ${isPinned ? 'background-color: rgba(16, 185, 129, 0.2); color: #10b981; border-color: rgba(16, 185, 129, 0.3);' : ''}" onclick="GlobalInventoryManager.actionToggleSetting(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', 'is_pinned')" title="Toggle Pin">
+                        📌
+                    </button>
+                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px;" onclick="GlobalInventoryManager.actionSetPriority(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}')" title="Set Priority">
+                        🏷️
+                    </button>
+                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="GlobalInventoryManager.actionSetTarget(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', ${target})" title="Set Global Target">
+                        🎯
+                    </button>
+                </td>
             </tr>`;
         });
 
@@ -143,17 +250,12 @@ export class GlobalInventoryManager {
         const section = document.getElementById('pinnedItemsSection');
         if (!container || !section) return;
 
-        let pinnedItems = State.globalTemplates['pinned_items'] || [];
+        let activeItems = this.globalItems.filter(i => {
+            let s = State.globalItemSettings[i.name];
+            return s && (s.is_pinned || s.priority > 0 || parseInt(s.target) > 0);
+        });
         
-        if (pinnedItems.length === 0) {
-            section.style.display = 'none';
-            return;
-        }
-
-        // Only show pinned items that actually exist in the global items
-        let activePinnedItems = pinnedItems.map(pName => this.globalItems.find(i => i.name === pName)).filter(i => i);
-        
-        if (activePinnedItems.length === 0) {
+        if (activeItems.length === 0) {
             section.style.display = 'none';
             return;
         }
@@ -161,118 +263,402 @@ export class GlobalInventoryManager {
         section.style.display = 'block';
         let html = '';
         
-        let isManager = State.globalUserRole === 'elevated' || State.globalUserRole === 'admin';
-        let dragAttr = isManager ? 'draggable="true"' : '';
-        let dragClass = isManager ? 'draggable-global-card' : '';
+        // Custom order check
+        let customOrder = [];
+        let enableDrag = Settings.get('enable_reordering');
+        if (enableDrag) {
+            try {
+                customOrder = JSON.parse(localStorage.getItem('globalOrder')) || [];
+            } catch (e) {}
+        }
+        
+        // Sort items: if drag enabled, use custom order first. Otherwise use priority, then name.
+        activeItems.sort((a, b) => {
+            if (enableDrag && customOrder.length > 0) {
+                let indexA = customOrder.indexOf(a.name);
+                let indexB = customOrder.indexOf(b.name);
+                if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+                if (indexA !== -1) return -1;
+                if (indexB !== -1) return 1;
+            }
+            
+            let aPrio = GlobalInventoryManager.getEffectivePriority(a, State.globalItemSettings[a.name]);
+            let bPrio = GlobalInventoryManager.getEffectivePriority(b, State.globalItemSettings[b.name]);
+            let sortAPrio = aPrio === 0 ? 99 : aPrio;
+            let sortBPrio = bPrio === 0 ? 99 : bPrio;
+            if (sortAPrio !== sortBPrio) return sortAPrio - sortBPrio;
+            
+            return String(a.name).localeCompare(String(b.name));
+        });
 
-        activePinnedItems.forEach(item => {
-            html += `<div class="goal-card ${dragClass}" ${dragAttr} data-type="global-card" data-id="${UIManager.escapeHtml(item.name)}">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 4px;">
-                    <h3 style="margin: 0; color: white; border-bottom: none; padding-bottom: 0;">${UIManager.escapeHtml(item.name)}</h3>
-                    <span style="font-weight: 700; color: var(--accent); font-size: 16px;">${item.totalQty.toLocaleString()}</span>
-                </div>
-                <div style="font-size: 11px; color: #94a3b8; font-weight: 600; margin-bottom: 6px; letter-spacing: 0.5px;">---------- IN STOCKPILES ----------</div>
-                <div style="max-height: 150px; overflow-y: auto; padding-right: 5px;">`;
+        activeItems.forEach(item => {
+            let s = State.globalItemSettings[item.name];
+            let prio = GlobalInventoryManager.getEffectivePriority(item, s);
+            let target = parseInt(s?.target) || 0;
+            let q = item.totalQty;
             
-            // Sort locations by quantity descending
+            let pClass = prio > 0 ? `priority-${prio}` : '';
+            let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
+            let dragAttr = enableDrag ? `draggable="true"` : ``;
+            let borderStyle = prio > 0 ? `border: 1px solid var(--prio-${prio});` : '';
+            let bgStyle = prio > 0 ? `background-color: var(--prio-${prio}-bg);` : '';
+            
+            let statusClass = target > 0 ? (q >= target ? 'goal-met' : q >= target * 0.5 ? 'goal-halfway' : 'goal-under') : '';
+            let targetDisplay = target > 0 ? `<span class="goal-text ${statusClass}" style="margin-left: 8px; font-size: 14px;">/ ${target.toLocaleString()}</span>` : '';
+
+            html += `<div class="global-item-row draggable-global-card" ${dragAttr} data-name="${UIManager.escapeHtml(item.name)}" style="padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.05); background: ${prio > 0 ? `var(--prio-${prio}-bg)` : 'transparent'}; border-left: ${prio > 0 ? `3px solid var(--prio-${prio})` : 'none'};">
+                <details style="cursor: pointer; width: 100%;" name="globalAccordion" ontoggle="GlobalInventoryManager.handleAccordion(this)">
+                    <summary style="display: flex; justify-content: space-between; align-items: center; list-style: none; outline: none; user-select: none;">
+                        <span style="font-weight: 500; font-size: 15px; color: white; display: flex; align-items: center;">
+                            ${prio > 0 ? `<span class="priority-num ${pClass}" style="font-size:13px; margin-right: 8px;">${rom}</span>` : ''} 
+                            ${UIManager.escapeHtml(item.name)}
+                        </span>
+                        <div>
+                            ${target > 0 
+                                ? `<span class="goal-text ${statusClass}" style="font-weight: 700; font-size: 15px;">${q.toLocaleString()} / ${target.toLocaleString()}</span>` 
+                                : `<span style="font-weight: 700; color: white; font-size: 15px;">${q.toLocaleString()}</span>`}
+                        </div>
+                    </summary>
+                    <div style="padding: 10px 0 5px 20px; display: flex; flex-direction: column; gap: 4px;">`;
+            
             let sortedLocations = [...item.locations].sort((a, b) => b.qty - a.qty);
-            
             sortedLocations.forEach(loc => {
-                html += `<div class="goal-item" style="padding: 4px 0; border: none; background: transparent;">
-                    <span style="font-size: 13px;">${UIManager.escapeHtml(loc.spName)} <span style="color:#64748b; font-size:11px;">(${UIManager.escapeHtml(loc.hex)})</span></span>
-                    <span style="font-weight: 600; color: white;">${loc.qty.toLocaleString()}</span>
+                let breakdown = '';
+                if (loc.cratedQty > 0 && loc.individualQty > 0) {
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.individualQty.toLocaleString()} Individual • ${loc.cratedQty.toLocaleString()} Crates</div>`;
+                } else if (loc.cratedQty > 0) {
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.cratedQty.toLocaleString()} Crates</div>`;
+                }
+                
+                let safeSpName = UIManager.escapeHtml(loc.spName).replace(/'/g, "\\'");
+                html += `<div class="stockpile-row" style="padding: 8px 12px; border: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.15); border-radius: 6px; display: flex; justify-content: space-between; align-items: flex-start; cursor: pointer; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='rgba(0,0,0,0.15)'" onclick="GlobalInventoryManager.copyStockpileName('${safeSpName}')" title="Click to copy name">
+                    <div style="display:flex; flex-direction:column; flex: 1;">
+                        <span style="font-size: 13px; line-height: 1.2; color: white;">${UIManager.escapeHtml(loc.spName)} <span style="color:#64748b; font-size:11px;">(${UIManager.escapeHtml(loc.hex)})</span></span>
+                        ${breakdown}
+                    </div>
+                    <span style="font-weight: 600; color: var(--accent);">${loc.qty.toLocaleString()}</span>
                 </div>`;
             });
 
-            html += `</div></div>`;
+            html += `</div></details></div>`;
         });
 
         container.innerHTML = html;
-        if (isManager && window.DragDropManager) {
+        if (window.DragDropManager && enableDrag) {
             window.DragDropManager.initDragAndDrop();
         }
     }
 
-    static async actionTogglePin(event, itemName) {
+    static handleAccordion(currentDetails) {
+        if (!currentDetails.open) return;
+        const container = document.getElementById('pinnedItemsContainer');
+        if (!container) return;
+        const allDetails = container.querySelectorAll('details');
+        allDetails.forEach(d => {
+            if (d !== currentDetails && d.open) {
+                d.open = false;
+            }
+        });
+    }
+
+    static copyStockpileName(name) {
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(name).catch(e => console.log(e));
+        } else {
+            let textArea = document.createElement("textarea");
+            textArea.value = name;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-999999px";
+            textArea.style.top = "-999999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+            } catch (error) {
+                console.error('Fallback copy failed', error);
+            }
+            textArea.remove();
+        }
+        UIManager.showToast('Copied stockpile: ' + name, 'success');
+    }
+
+    static async actionToggleSetting(event, itemName, settingField) {
         if(event) { event.preventDefault(); event.stopPropagation(); }
         
-        if (State.globalUserRole !== 'elevated' && State.globalUserRole !== 'admin') { 
-            // In foxho, the user explicitly asked to restrict actions to elevated users. Wait, if everyone can see it, can everyone pin it? 
-            // If they are saved globally, they should be restricted to elevated users so regular users don't mess up the layout.
-            UIManager.showToast("Only managers can pin global items.", "error"); 
+        if (State.globalUserRole !== 'manager' && State.globalUserRole !== 'admin') { 
+            UIManager.showToast("Only managers can change item settings.", "error"); 
             return; 
         }
 
-        let pinnedItems = State.globalTemplates['pinned_items'] || [];
-        let isPinned = pinnedItems.includes(itemName);
-
-        if (isPinned) {
-            pinnedItems = pinnedItems.filter(i => i !== itemName);
-        } else {
-            pinnedItems.push(itemName);
+        if (!State.globalItemSettings[itemName]) {
+            State.globalItemSettings[itemName] = { is_pinned: false, priority: 5, target: 0 };
         }
 
-        // Optimistic update
-        let hasExisting = State.globalTemplates['pinned_items'] !== undefined;
-        State.globalTemplates['pinned_items'] = pinnedItems;
+        // Toggle the requested field
+        let newVal = !State.globalItemSettings[itemName][settingField];
+        State.globalItemSettings[itemName][settingField] = newVal;
+        
+        let currentState = State.globalItemSettings[itemName];
+
         this.renderAll();
 
-        let req;
-        if (hasExisting) {
-            req = supabaseClient.from('templates').update({ items: pinnedItems }).eq('type', 'pinned_items');
-        } else {
-            req = supabaseClient.from('templates').insert({ type: 'pinned_items', items: pinnedItems });
-        }
+        let req = supabaseClient.from('item_settings').upsert({ 
+            item_name: itemName, 
+            is_pinned: currentState.is_pinned, 
+            priority: currentState.priority || 0,
+            target: currentState.target || 0
+        });
 
         const { error } = await req;
 
         if (error) {
-            UIManager.showToast("Failed to save pin state: " + error.message, "error");
-            // Revert on error could be done here
+            UIManager.showToast("Failed to save item setting: " + error.message, "error");
         } else {
-            UIManager.showToast(isPinned ? "Item unpinned" : "Item pinned", "success");
-            if (window.DragDropManager) window.DragDropManager.initDragAndDrop();
+            UIManager.showToast(newVal ? `Item pinned.` : `Item unpinned.`, "success");
         }
     }
 
-    static async savePinnedOrder() {
-        if (State.globalUserRole !== 'elevated' && State.globalUserRole !== 'admin') {
-            UIManager.showToast("Only managers can reorder global items.", "error");
-            this.renderAll(); // Re-render to revert order
+    static actionSetPriority(event, itemName) {
+        if(event) { event.preventDefault(); event.stopPropagation(); }
+        
+        if (State.globalUserRole !== 'manager' && State.globalUserRole !== 'admin') { 
+            UIManager.showToast("Only managers can set priority.", "error"); 
+            return; 
+        }
+
+        document.querySelectorAll('.inline-popover').forEach(el => el.remove());
+        
+        let td = event.currentTarget.closest('td');
+        td.style.position = 'relative';
+        let popover = document.createElement('div');
+        popover.className = 'inline-popover';
+        popover.style.cssText = 'position: absolute; right: 40px; top: -10px; background: rgba(15,23,42,0.95); border: 1px solid var(--panel-border); padding: 6px; border-radius: 8px; display: flex; gap: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 100;';
+        
+        let html = '';
+        for(let i=1; i<=5; i++) {
+            html += `<button class="btn" style="padding:4px 8px; font-size:12px; background:var(--prio-${i}); color:white;" onclick="GlobalInventoryManager.commitPriority('${itemName}', ${i})">${i}</button>`;
+        }
+        html += `<button class="btn btn-secondary" style="padding:4px 8px; font-size:12px;" onclick="GlobalInventoryManager.commitPriority('${itemName}', 0)">0</button>`;
+        html += `<div style="border-left:1px solid var(--panel-border); margin:0 4px;"></div>`;
+        html += `<button class="btn btn-secondary" style="padding:4px 8px; font-size:12px; color:var(--accent);" onclick="GlobalInventoryManager.commitPriority('${itemName}', 'auto')">Auto</button>`;
+        
+        popover.innerHTML = html;
+        td.appendChild(popover);
+        
+        setTimeout(() => {
+            let closeHandler = (e) => {
+                if (!popover.contains(e.target)) {
+                    popover.remove();
+                    document.removeEventListener('click', closeHandler);
+                }
+            };
+            document.addEventListener('click', closeHandler);
+        }, 10);
+    }
+
+    static async commitPriority(itemName, prioVal) {
+        document.querySelectorAll('.inline-popover').forEach(el => el.remove());
+
+        let isDynamic = prioVal === 'auto';
+        let numericPrio = isDynamic ? 0 : parseInt(prioVal);
+
+        if (!State.globalItemSettings[itemName]) {
+            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0, is_dynamic: true };
+        }
+        
+        State.globalItemSettings[itemName].priority = numericPrio;
+        State.globalItemSettings[itemName].is_dynamic = isDynamic;
+        let currentState = State.globalItemSettings[itemName];
+        
+        this.renderAll();
+
+        const { error } = await supabaseClient.from('item_settings').upsert({
+            item_name: itemName,
+            is_pinned: currentState.is_pinned,
+            priority: currentState.priority,
+            target: currentState.target || 0,
+            is_dynamic: currentState.is_dynamic
+        });
+
+        if (error) {
+            UIManager.showToast("Failed to save priority", "error");
+        } else {
+            UIManager.showToast(isDynamic ? `Set ${itemName} to Auto Dynamic Priority.` : `Set ${itemName} to Priority ${numericPrio}.`, "success");
+        }
+    };
+
+    static actionSetTarget(event, itemName, currentTarget) {
+        if(event) { event.preventDefault(); event.stopPropagation(); }
+        
+        if (State.globalUserRole !== 'manager' && State.globalUserRole !== 'admin') { 
+            UIManager.showToast("Only managers can set targets.", "error"); 
+            return; 
+        }
+
+        document.querySelectorAll('.inline-popover').forEach(el => el.remove());
+        
+        let td = event.currentTarget.closest('td');
+        td.style.position = 'relative';
+        
+        let popover = document.createElement('div');
+        popover.className = 'inline-popover';
+        popover.style.cssText = 'position: absolute; right: 10px; top: -10px; background: rgba(15,23,42,0.95); border: 1px solid var(--panel-border); padding: 6px; border-radius: 8px; display: flex; gap: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 100; align-items:center;';
+        
+        popover.innerHTML = `
+            <input type="number" id="inlineTargetInput" value="${currentTarget}" style="width:70px; padding:4px; font-size:12px; background:rgba(0,0,0,0.3); border:1px solid var(--panel-border); color:white; outline:none; border-radius:4px;">
+            <button class="btn btn-primary" style="padding:4px 8px; font-size:12px;" onclick="GlobalInventoryManager.commitTarget('${itemName}', document.getElementById('inlineTargetInput').value)">✓</button>
+        `;
+        td.appendChild(popover);
+        
+        const inputEl = document.getElementById('inlineTargetInput');
+        inputEl.focus();
+        inputEl.select();
+        inputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                GlobalInventoryManager.commitTarget(itemName, e.target.value);
+            }
+        });
+        
+        setTimeout(() => {
+            let closeHandler = (e) => {
+                if (!popover.contains(e.target)) {
+                    popover.remove();
+                    document.removeEventListener('click', closeHandler);
+                }
+            };
+            document.addEventListener('click', closeHandler);
+        }, 10);
+    }
+
+    static async commitTarget(itemName, targetValue) {
+        document.querySelectorAll('.inline-popover').forEach(el => el.remove());
+        let target = parseInt(targetValue);
+        if (isNaN(target) || target < 0) {
+            UIManager.showToast("Invalid target.", "error");
             return;
         }
 
-        const container = document.getElementById('pinnedItemsContainer');
-        if (!container) return;
-        
-        const cards = container.querySelectorAll('.draggable-global-card');
-        let newOrder = Array.from(cards).map(card => {
-            // Unescape the ID we put in the DOM to get the real item name back
-            let el = document.createElement('textarea');
-            el.innerHTML = card.dataset.id;
-            return el.value;
+        if (!State.globalItemSettings[itemName]) {
+            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0 };
+        }
+
+        State.globalItemSettings[itemName].target = target;
+        let currentState = State.globalItemSettings[itemName];
+
+        this.renderAll();
+
+        const { error } = await supabaseClient.from('item_settings').upsert({ 
+            item_name: itemName, 
+            is_pinned: currentState.is_pinned, 
+            priority: currentState.priority || 0,
+            target: target
         });
 
-        let hasExisting = State.globalTemplates['pinned_items'] !== undefined;
-        State.globalTemplates['pinned_items'] = newOrder;
-
-        let req;
-        if (hasExisting) {
-            req = supabaseClient.from('templates').update({ items: newOrder }).eq('type', 'pinned_items');
-        } else {
-            req = supabaseClient.from('templates').insert({ type: 'pinned_items', items: newOrder });
-        }
-
-        const { error } = await req;
         if (error) {
-            UIManager.showToast("Failed to save global order: " + error.message, "error");
+            UIManager.showToast("Failed to save target: " + error.message, "error");
         } else {
-            UIManager.showToast("Global order saved.", "success");
+            UIManager.showToast(`Target updated for ${itemName}.`, "success");
         }
-    }
+    };
 
     static renderAll() {
+        let dpToggle = document.getElementById('toggleDynamicPriority');
+        if (dpToggle) dpToggle.checked = State.globalSettings['dynamic_priority'] === 'true';
+
         this.renderGlobalTable();
         this.renderPinnedItems();
+    }
+
+    static renderCrateSettings() {
+        const tbody = document.getElementById('crateSettingsBody');
+        if (!tbody) return;
+
+        let searchTerm = "";
+        let searchInput = document.getElementById('searchCrateItem');
+        if (searchInput) searchTerm = searchInput.value.toLowerCase();
+
+        // Gather all known items
+        let allItems = new Set();
+        this.globalItems.forEach(item => allItems.add(item.name));
+        Object.keys(State.globalItemSettings).forEach(name => allItems.add(name));
+        Object.keys(State.globalItemsConfig).forEach(name => allItems.add(name));
+
+        let itemsArray = Array.from(allItems).sort();
+
+        let filtered = itemsArray.filter(name => {
+            if (searchTerm !== "") {
+                return name.toLowerCase().includes(searchTerm);
+            }
+            return true;
+        });
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: var(--text-secondary); padding: 15px;">No items found.</td></tr>`;
+            return;
+        }
+
+        let html = '';
+        filtered.forEach(name => {
+            let crateCount = State.globalItemsConfig[name] || 1;
+            
+            html += `
+            <tr style="border-bottom: 1px solid var(--panel-border);">
+                <td style="color: var(--text-primary); font-weight: 500; padding: 10px;">
+                    ${UIManager.escapeHtml(name)}
+                </td>
+                <td style="text-align: right; padding: 10px;">
+                    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
+                        <input type="number" id="crate_input_${encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_')}" value="${crateCount}" min="1" 
+                            style="width: 60px; padding: 4px; background: rgba(15,23,42,0.6); color: white; border: 1px solid var(--panel-border); border-radius: 4px; text-align: center;">
+                        <button class="btn btn-primary" style="padding: 4px 8px; font-size: 11px;" 
+                            onclick="GlobalInventoryManager.actionSetCrateAmount(event, '${UIManager.escapeHtml(name).replace(/'/g, "\\'")}', this)" title="Save Crate Amount">
+                            💾 Save
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+        });
+
+        tbody.innerHTML = html;
+    }
+
+    static async actionSetCrateAmount(event, itemName, btnElem) {
+        if(event) { event.preventDefault(); event.stopPropagation(); }
+        
+        if (State.globalUserRole !== 'manager' && State.globalUserRole !== 'admin') { 
+            UIManager.showToast("Only managers can change crate settings.", "error"); 
+            return; 
+        }
+
+        let inputElem = document.getElementById('crate_input_' + encodeURIComponent(itemName).replace(/[^a-zA-Z0-9]/g, '_'));
+        if (!inputElem) return;
+
+        let newVal = parseInt(inputElem.value, 10);
+        if (isNaN(newVal) || newVal < 1) newVal = 1;
+        inputElem.value = newVal;
+
+        btnElem.innerText = "⏳";
+        btnElem.disabled = true;
+
+        const { error } = await supabaseClient.from('item_settings').upsert({
+            item_name: itemName,
+            crate_amount: newVal
+        }, { onConflict: 'item_name' });
+
+        btnElem.disabled = false;
+        
+        if (error) {
+            console.error("Error setting crate amount:", error);
+            UIManager.showToast("Failed to save crate amount.", "error");
+            btnElem.innerText = "💾 Save";
+        } else {
+            UIManager.showToast(`Saved crate count for ${itemName}.`, "success");
+            btnElem.innerText = "💾 Save";
+            State.globalItemsConfig[itemName] = newVal;
+            
+            // Recompute inventory with new crate logic
+            this.computeGlobalInventory();
+        }
     }
 }

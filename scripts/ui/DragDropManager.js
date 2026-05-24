@@ -1,22 +1,24 @@
 import { Settings } from '../core/Settings.js';
 
 export class DragDropManager {
-    static initDragAndDrop() {
-        let draggedElement = null;
-        let draggedType = null;
-        let draggedParent = null;
+    static draggedElement = null;
+    static draggedType = null;
+    static draggedParent = null;
 
-        const container = document.getElementById('goalsContainer');
+    static initDragAndDrop() {
         const draggables = document.querySelectorAll('.draggable-card, .draggable-hex, .draggable-global-card');
         draggables.forEach(draggable => {
+            if (draggable.dataset.dragInitialized === 'true') return;
+            draggable.dataset.dragInitialized = 'true';
+
             draggable.addEventListener('dragstart', (e) => {
                 if (e.target !== draggable) return;
                 if(e.dataTransfer) {
                     e.dataTransfer.setData('text/plain', ''); 
                 }
-                draggedElement = draggable;
-                draggedType = draggable.dataset.type;
-                draggedParent = draggable.dataset.parentHex || null;
+                DragDropManager.draggedElement = draggable;
+                DragDropManager.draggedType = draggable.dataset.type;
+                DragDropManager.draggedParent = draggable.dataset.parentHex || null;
                 setTimeout(() => { draggable.classList.add('dragging'); }, 0);
             });
 
@@ -24,20 +26,18 @@ export class DragDropManager {
                 if (e.target !== draggable) return;
                 draggable.classList.remove('dragging');
                 document.querySelectorAll('.draggable-card, .draggable-hex, .draggable-global-card').forEach(el => el.classList.remove('drag-over'));
-                draggedElement = null;
                 
-                if (draggedType === 'global-card') {
-                    if (window.GlobalInventoryManager) window.GlobalInventoryManager.savePinnedOrder();
-                } else {
-                    this.saveDragAndDropState();
-                }
+                let typeStr = DragDropManager.draggedType;
+                DragDropManager.draggedElement = null;
+                
+                this.saveDragAndDropState();
             });
 
             draggable.addEventListener('dragover', (e) => {
                 e.preventDefault();
-                if (!draggedElement || draggedElement === draggable) return;
-                if (draggedType !== draggable.dataset.type) return;
-                if (draggedType === 'card' && draggedParent !== draggable.dataset.parentHex) return;
+                if (!DragDropManager.draggedElement || DragDropManager.draggedElement === draggable) return;
+                if (DragDropManager.draggedType !== draggable.dataset.type) return;
+                if (DragDropManager.draggedType === 'card' && DragDropManager.draggedParent !== draggable.dataset.parentHex) return;
 
                 document.querySelectorAll('.draggable-card, .draggable-hex, .draggable-global-card').forEach(el => {
                     el.classList.remove('drag-over');
@@ -61,15 +61,15 @@ export class DragDropManager {
                     if (header) header.classList.remove('drag-over');
                 });
 
-                if (!draggedElement || draggedElement === draggable) return;
-                if (draggedType !== draggable.dataset.type) return;
-                if (draggedType === 'card' && draggedParent !== draggable.dataset.parentHex) return;
+                if (!DragDropManager.draggedElement || DragDropManager.draggedElement === draggable) return;
+                if (DragDropManager.draggedType !== draggable.dataset.type) return;
+                if (DragDropManager.draggedType === 'card' && DragDropManager.draggedParent !== draggable.dataset.parentHex) return;
 
                 // Swap draggedElement and draggable
                 const temp = document.createElement('div');
                 draggable.parentNode.insertBefore(temp, draggable);
-                draggedElement.parentNode.insertBefore(draggable, draggedElement);
-                temp.parentNode.insertBefore(draggedElement, temp);
+                DragDropManager.draggedElement.parentNode.insertBefore(draggable, DragDropManager.draggedElement);
+                temp.parentNode.insertBefore(DragDropManager.draggedElement, temp);
                 temp.remove();
             });
         });
@@ -97,8 +97,17 @@ export class DragDropManager {
             logiPreferences.cardOrder['all'] = Array.from(cards).map(el => el.dataset.id);
         }
         
+        // Save Global Order
+        const globalCards = document.querySelectorAll('.draggable-global-card');
+        if (globalCards.length > 0) {
+            let order = Array.from(globalCards).map(el => el.dataset.name);
+            localStorage.setItem('globalOrder', JSON.stringify(order));
+        }
+
         // Save to local storage
         Settings.toggleSetting('cardOrder', logiPreferences.cardOrder);
         Settings.toggleSetting('hexOrder', logiPreferences.hexOrder);
     }
 }
+
+window.DragDropManager = DragDropManager;

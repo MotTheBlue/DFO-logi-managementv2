@@ -2,10 +2,14 @@ export class StateManager {
     constructor() {
         this.globalUser = null;
         this.globalUserRole = null;
+        this.globalUserRestrictions = {};
         this.globalStockpiles = [];
         this.globalInventories = {};
         this.globalValidItems = {};
         this.globalTemplates = {};
+        this.globalItemSettings = {};
+        this.globalItemsConfig = {};
+        this.globalSettings = {};
         this.currentModalId = null;
         this.currentModalType = null;
         this.currentModalName = null;

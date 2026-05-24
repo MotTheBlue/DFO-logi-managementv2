@@ -17,13 +17,39 @@ export class DatabaseManager {
             tData.forEach(t => { State.globalTemplates[t.type] = t.items; });
         }
 
+        const { data: sData } = await supabaseClient.from('item_settings').select('*');
+        if (sData) {
+            State.globalItemSettings = {};
+            State.globalItemsConfig = {};
+            sData.forEach(item => {
+                State.globalItemSettings[item.item_name] = {
+                    is_pinned: item.is_pinned,
+                    priority: item.priority || 0,
+                    target: item.target || 0,
+                    is_dynamic: item.is_dynamic !== false
+                };
+                if (item.crate_amount) {
+                    State.globalItemsConfig[item.item_name] = item.crate_amount;
+                }
+            });
+        }
+
+        const { data: gData } = await supabaseClient.from('global_settings').select('*');
+        if (gData) {
+            State.globalSettings = {};
+            gData.forEach(g => {
+                State.globalSettings[g.key] = g.value;
+            });
+        }
+
         if (spError) {
             UIManager.showToast("Database locked or connection failed.", "error");
             document.getElementById('tableBody').innerHTML = '<tr><td colspan="7" style="color:#ef4444; text-align:center; padding:30px;">⛔ Access Denied. You are not on the authorized whitelist.</td></tr>';
             return;
         }
 
-        State.globalStockpiles = spData || [];
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        State.globalStockpiles = (spData || []).filter(sp => hasManagerAccess || !sp.hidden);
         State.globalInventories = {};
         State.globalValidItems = {};
 

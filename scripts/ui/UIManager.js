@@ -6,6 +6,23 @@ export class UIManager {
         return text.replace(/"/g, "&quot;").replace(/'/g, "&#039;");
     }
 
+    static initClocks() {
+        const ceuEl = document.getElementById('clockCEU');
+        const sydEl = document.getElementById('clockSYD');
+        if (!ceuEl || !sydEl) return;
+
+        const updateClocks = () => {
+            const now = new Date();
+            const ceuTime = now.toLocaleTimeString('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+            const sydTime = now.toLocaleTimeString('en-GB', { timeZone: 'Australia/Sydney', hour: '2-digit', minute: '2-digit' });
+            ceuEl.textContent = `CEU: ${ceuTime}`;
+            sydEl.textContent = `SYD: ${sydTime}`;
+        };
+
+        updateClocks();
+        setInterval(updateClocks, 1000);
+    }
+
     static showToast(message, type = "success") {
         const container = document.getElementById('toast-container');
         if (!container) return;
