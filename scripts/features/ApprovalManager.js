@@ -65,7 +65,7 @@ export class ApprovalManager {
                         <div style="display:flex; gap:8px;">
                             <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px;" onclick="ApprovalManager.viewContents('${sp.id}')">View</button>
                             <button class="btn btn-primary" style="padding: 4px 8px; font-size: 12px; background: var(--success); border-color: var(--success);" onclick="ApprovalManager.approveStockpile('${sp.id}')">Approve</button>
-                            <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px; background: rgba(239,68,68,0.2); color: #fca5a5; border-color: rgba(239,68,68,0.3);" onclick="ApprovalManager.rejectStockpile('${sp.id}')">Reject</button>
+                            <button class="btn btn-danger" style="padding: 4px 8px; font-size: 12px;" onclick="ApprovalManager.rejectStockpile('${sp.id}')">Reject</button>
                         </div>
                     </td>
                 </tr>
@@ -132,10 +132,30 @@ export class ApprovalManager {
             pinned: sp.is_facility ? true : false
         };
 
-        const { error: insErr } = await supabaseClient.from('stockpiles').insert(newSp);
-        if (insErr) {
-            UIManager.showToast("Failed to approve stockpile: " + insErr.message, "error");
-            return;
+        const { data: existingMatches } = await supabaseClient.from('stockpiles')
+            .select('id')
+            .eq('name', sp.name)
+            .eq('hex', sp.hex)
+            .eq('poi', sp.poi)
+            .eq('type', sp.type);
+
+        if (existingMatches && existingMatches.length > 0) {
+            const { error: updErr } = await supabaseClient.from('stockpiles').update({
+                inventory: newSp.inventory,
+                uploaded_by: newSp.uploaded_by,
+                last_modified: new Date().toISOString()
+            }).eq('id', existingMatches[0].id);
+
+            if (updErr) {
+                UIManager.showToast("Failed to merge approval: " + updErr.message, "error");
+                return;
+            }
+        } else {
+            const { error: insErr } = await supabaseClient.from('stockpiles').insert(newSp);
+            if (insErr) {
+                UIManager.showToast("Failed to approve stockpile: " + insErr.message, "error");
+                return;
+            }
         }
 
         // Delete from pending
@@ -150,7 +170,7 @@ export class ApprovalManager {
         let sp = this.pendingStockpiles.find(s => s.id === id);
         if (!sp) return;
 
-        if (confirm(`Are you sure you want to reject and delete pending stockpile '${sp.name}'?`)) {
+        if (await UIManager.customConfirm(`Are you sure you want to reject and delete pending stockpile '${sp.name}'?`)) {
             const { error } = await supabaseClient.from('pending_stockpiles').delete().eq('id', id);
             if (error) {
                 UIManager.showToast("Failed to reject: " + error.message, "error");

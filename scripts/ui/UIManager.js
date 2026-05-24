@@ -33,9 +33,23 @@ export class UIManager {
         container.appendChild(toast);
         
         setTimeout(() => { 
-            toast.classList.add('hide'); 
-            setTimeout(() => toast.remove(), 500);
+            toast.classList.add('removing');
+            setTimeout(() => toast.remove(), 300);
         }, 4000);
+    }
+
+    static showModal(title, htmlContent) {
+        const modal = document.getElementById('genericModal');
+        const titleEl = document.getElementById('genericModalTitle');
+        const bodyEl = document.getElementById('genericModalBody');
+        
+        if (modal && titleEl && bodyEl) {
+            titleEl.innerText = title;
+            bodyEl.innerHTML = htmlContent;
+            modal.style.display = 'flex';
+        } else {
+            console.warn("genericModal elements not found in the DOM.");
+        }
     }
 
     static customPrompt(message, defaultValue = '') {

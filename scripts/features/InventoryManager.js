@@ -61,7 +61,7 @@ export class InventoryManager {
             ? `<span class="editable-title" onclick="actionRenameFromModal(event)" title="Click to rename">${UIManager.escapeHtml(name)}</span>`
             : `<span>${UIManager.escapeHtml(name)}</span>`;
             
-        let canDelete = State.globalUserRole === 'admin';
+        let canDelete = hasManagerAccess;
         let deleteBtn = canDelete 
             ? `<button class="btn-icon" onclick="actionDeleteStockpileFromModal(event)" title="Delete Stockpile" style="color: #ef4444;">🗑️</button>` 
             : '';
@@ -212,7 +212,7 @@ export class InventoryManager {
         input.style.padding = '4px 6px';
         input.style.marginLeft = '12px';
         input.style.borderRadius = '4px';
-        input.style.background = 'rgba(15,23,42,0.8)';
+        input.style.background = '#111';
         input.style.border = '1px solid var(--accent)';
         input.style.color = 'white';
         input.style.appearance = 'none';

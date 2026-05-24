@@ -23,6 +23,20 @@ window.onload = async function() {
         if (error) console.error("Get session error:", error);
         AuthManager.handleSessionState(session);
 
+        // Back to Top button logic
+        window.addEventListener('scroll', () => {
+            const btn = document.getElementById('backToTopBtn');
+            const pinnedItems = document.getElementById('pinnedItemsSection');
+            if (btn && pinnedItems) {
+                const rect = pinnedItems.getBoundingClientRect();
+                if (rect.bottom < 0) {
+                    btn.style.display = 'block';
+                } else {
+                    btn.style.display = 'none';
+                }
+            }
+        });
+
         // Search global item
         const sGlobal = document.getElementById('searchGlobalItem');
         if (sGlobal) {
@@ -95,7 +109,20 @@ window.onclick = function(event) {
     }
 };
 
-window.toggleTutorial = (id) => { const el = document.getElementById(id); if(el) el.style.display = el.style.display === 'none' ? 'block' : 'none'; };
+window.toggleTutorial = (id) => {
+    const tutorials = ['stockpileTutorial', 'facilityTutorial', 'regimentTutorial', 'crateTutorial'];
+    const el = document.getElementById(id);
+    if(el) {
+        const isCurrentlyVisible = el.style.display !== 'none';
+        tutorials.forEach(tId => {
+            const tEl = document.getElementById(tId);
+            if (tEl) tEl.style.display = 'none';
+        });
+        if (!isCurrentlyVisible) {
+            el.style.display = 'block';
+        }
+    }
+};
 
 window.toggleManagerMenu = () => { const el = document.getElementById('managerMenuDropdown'); if(el) el.style.display = el.style.display === 'none' ? 'flex' : 'none'; };
 

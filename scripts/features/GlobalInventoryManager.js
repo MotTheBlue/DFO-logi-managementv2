@@ -214,7 +214,7 @@ export class GlobalInventoryManager {
             let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
             
             let rowStyle = prio > 0 ? `background-color: var(--prio-${prio}-bg);` : 
-                           (isPinned ? 'background-color: rgba(16, 185, 129, 0.1);' : '');
+                           (isPinned ? 'background-color: #112211;' : '');
             
             html += `<tr class="data-row" style="${rowStyle}">
                 <td>
@@ -229,14 +229,14 @@ export class GlobalInventoryManager {
                         : `<span style="color: white;">${item.totalQty.toLocaleString()}</span>`}
                 </td>
                 <td style="text-align: right;">
-                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px; ${isPinned ? 'background-color: rgba(16, 185, 129, 0.2); color: #10b981; border-color: rgba(16, 185, 129, 0.3);' : ''}" onclick="GlobalInventoryManager.actionToggleSetting(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', 'is_pinned')" title="Toggle Pin">
-                        📌
+                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px; ${isPinned ? 'background-color: #112211; color: #10b981; border-color: #112211;' : ''}" onclick="GlobalInventoryManager.actionToggleSetting(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', 'is_pinned')" title="Toggle Pin">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 11.2V6a3 3 0 0 0-6 0v5.2a2 2 0 0 1-1.11 1.35l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
                     </button>
                     <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px;" onclick="GlobalInventoryManager.actionSetPriority(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}')" title="Set Priority">
-                        🏷️
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
                     </button>
                     <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="GlobalInventoryManager.actionSetTarget(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', ${target})" title="Set Global Target">
-                        🎯
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
                     </button>
                 </td>
             </tr>`;
@@ -306,7 +306,7 @@ export class GlobalInventoryManager {
             let statusClass = target > 0 ? (q >= target ? 'goal-met' : q >= target * 0.5 ? 'goal-halfway' : 'goal-under') : '';
             let targetDisplay = target > 0 ? `<span class="goal-text ${statusClass}" style="margin-left: 8px; font-size: 14px;">/ ${target.toLocaleString()}</span>` : '';
 
-            html += `<div class="global-item-row draggable-global-card" ${dragAttr} data-name="${UIManager.escapeHtml(item.name)}" style="padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.05); background: ${prio > 0 ? `var(--prio-${prio}-bg)` : 'transparent'}; border-left: ${prio > 0 ? `3px solid var(--prio-${prio})` : 'none'};">
+            html += `<div class="global-item-row draggable-global-card" ${dragAttr} data-name="${UIManager.escapeHtml(item.name)}" style="padding: 10px 14px; border-bottom: 1px solid var(--panel-border); background: ${prio > 0 ? `var(--prio-${prio}-bg)` : 'transparent'}; border-left: ${prio > 0 ? `3px solid var(--prio-${prio})` : 'none'};">
                 <details style="cursor: pointer; width: 100%;" name="globalAccordion" ontoggle="GlobalInventoryManager.handleAccordion(this)">
                     <summary style="display: flex; justify-content: space-between; align-items: center; list-style: none; outline: none; user-select: none;">
                         <span style="font-weight: 500; font-size: 15px; color: white; display: flex; align-items: center;">
@@ -331,7 +331,7 @@ export class GlobalInventoryManager {
                 }
                 
                 let safeSpName = UIManager.escapeHtml(loc.spName).replace(/'/g, "\\'");
-                html += `<div class="stockpile-row" style="padding: 8px 12px; border: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.15); border-radius: 6px; display: flex; justify-content: space-between; align-items: flex-start; cursor: pointer; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='rgba(0,0,0,0.15)'" onclick="GlobalInventoryManager.copyStockpileName('${safeSpName}')" title="Click to copy name">
+                html += `<div class="stockpile-row" style="padding: 8px 12px; border: 1px solid var(--panel-border); background: #222; border-radius: 2px; display: flex; justify-content: space-between; align-items: flex-start; cursor: pointer;" onmouseover="this.style.background='#2a2a2a'" onmouseout="this.style.background='#222'" onclick="GlobalInventoryManager.copyStockpileName('${safeSpName}')" title="Click to copy name">
                     <div style="display:flex; flex-direction:column; flex: 1;">
                         <span style="font-size: 13px; line-height: 1.2; color: white;">${UIManager.escapeHtml(loc.spName)} <span style="color:#64748b; font-size:11px;">(${UIManager.escapeHtml(loc.hex)})</span></span>
                         ${breakdown}
@@ -433,7 +433,7 @@ export class GlobalInventoryManager {
         td.style.position = 'relative';
         let popover = document.createElement('div');
         popover.className = 'inline-popover';
-        popover.style.cssText = 'position: absolute; right: 40px; top: -10px; background: rgba(15,23,42,0.95); border: 1px solid var(--panel-border); padding: 6px; border-radius: 8px; display: flex; gap: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 100;';
+        popover.style.cssText = 'position: absolute; right: 40px; top: -10px; background: #222; border: 1px solid var(--panel-border); padding: 6px; border-radius: 2px; display: flex; gap: 4px; z-index: 100;';
         
         let html = '';
         for(let i=1; i<=5; i++) {
@@ -503,10 +503,10 @@ export class GlobalInventoryManager {
         
         let popover = document.createElement('div');
         popover.className = 'inline-popover';
-        popover.style.cssText = 'position: absolute; right: 10px; top: -10px; background: rgba(15,23,42,0.95); border: 1px solid var(--panel-border); padding: 6px; border-radius: 8px; display: flex; gap: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 100; align-items:center;';
+        popover.style.cssText = 'position: absolute; right: 10px; top: -10px; background: #222; border: 1px solid var(--panel-border); padding: 6px; border-radius: 2px; display: flex; gap: 4px; z-index: 100; align-items:center;';
         
         popover.innerHTML = `
-            <input type="number" id="inlineTargetInput" value="${currentTarget}" style="width:70px; padding:4px; font-size:12px; background:rgba(0,0,0,0.3); border:1px solid var(--panel-border); color:white; outline:none; border-radius:4px;">
+            <input type="number" id="inlineTargetInput" value="${currentTarget}" style="width:70px; padding:4px; font-size:12px; background:#111; border:1px solid var(--panel-border); color:white; outline:none; border-radius:2px;">
             <button class="btn btn-primary" style="padding:4px 8px; font-size:12px;" onclick="GlobalInventoryManager.commitTarget('${itemName}', document.getElementById('inlineTargetInput').value)">✓</button>
         `;
         td.appendChild(popover);
@@ -610,10 +610,10 @@ export class GlobalInventoryManager {
                 <td style="text-align: right; padding: 10px;">
                     <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
                         <input type="number" id="crate_input_${encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_')}" value="${crateCount}" min="1" 
-                            style="width: 60px; padding: 4px; background: rgba(15,23,42,0.6); color: white; border: 1px solid var(--panel-border); border-radius: 4px; text-align: center;">
-                        <button class="btn btn-primary" style="padding: 4px 8px; font-size: 11px;" 
+                            style="width: 60px; padding: 4px; background: #111; color: white; border: 1px solid var(--panel-border); border-radius: 2px; text-align: center;">
+                        <button class="btn btn-secondary" style="padding: 0 10px; height: 28px; font-size: 12px; display: flex; align-items: center; gap: 6px;" 
                             onclick="GlobalInventoryManager.actionSetCrateAmount(event, '${UIManager.escapeHtml(name).replace(/'/g, "\\'")}', this)" title="Save Crate Amount">
-                            💾 Save
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save
                         </button>
                     </div>
                 </td>

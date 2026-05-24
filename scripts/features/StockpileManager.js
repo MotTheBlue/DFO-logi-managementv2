@@ -109,14 +109,14 @@ export class StockpileManager {
         let sp = State.globalStockpiles.find(s => s.id === id);
         if (!sp) return;
 
-        let canDelete = State.globalUserRole === 'admin';
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
 
-        if (!canDelete) {
+        if (!hasManagerAccess) {
             UIManager.showToast("You do not have permission to delete this stockpile.", "error");
             return;
         }
 
-        if (confirm(`Are you sure you want to permanently delete '${sp.name}'?`)) {
+        if (await UIManager.customConfirm(`Are you sure you want to permanently delete '${sp.name}'?`)) {
             const { error } = await supabaseClient.from('stockpiles').delete().eq('id', id);
             if (error) {
                 UIManager.showToast(error.message, "error");

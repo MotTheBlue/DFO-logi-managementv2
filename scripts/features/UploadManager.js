@@ -147,14 +147,29 @@ export class UploadManager {
             } else {
                 // Check if they already have 2 or more pending
                 if (State.globalUser && State.globalUser.id) {
-                    const { count, error: countErr } = await supabaseClient
+                    const { data: existingPending, error: countErr } = await supabaseClient
                         .from('pending_stockpiles')
-                        .select('*', { count: 'exact', head: true })
+                        .select('*')
                         .eq('uploader_id', State.globalUser.id);
                         
-                    if (count >= 2) {
-                        UIManager.showToast("You have reached the maximum limit of 2 pending stockpile uploads. Wait for manager approval.", "error");
-                        return;
+                    if (existingPending) {
+                        let match = existingPending.find(s => s.name === name && s.hex === hex && s.poi === poi);
+                        if (match) {
+                            newSp.uploader_id = State.globalUser.id;
+                            const { error: updErr } = await supabaseClient.from('pending_stockpiles').update(newSp).eq('id', match.id);
+                            if (updErr) UIManager.showToast("Failed to update pending stockpile: " + updErr.message, "error");
+                            else {
+                                UIManager.showToast(`Updated pending stockpile ${name}!`, "success");
+                                document.getElementById('uploadModal').style.display = 'none';
+                                document.getElementById('csvInput').value = '';
+                            }
+                            return;
+                        }
+
+                        if (existingPending.length >= 2) {
+                            UIManager.showToast("You have reached the maximum limit of 2 pending stockpile uploads. Wait for manager approval.", "error");
+                            return;
+                        }
                     }
                 }
 

@@ -89,23 +89,17 @@ export class AuthManager {
                         window.toggleAdminMenu = function(el) {
                             let menu = el.nextElementSibling;
                             if (menu && menu.classList.contains('admin-menu')) {
-                                if (menu.style.opacity === '0' || menu.style.opacity === '') {
-                                    menu.style.opacity = '1';
-                                    menu.style.visibility = 'visible';
-                                    menu.style.transform = 'translateY(0)';
+                                if (menu.style.display === 'none' || menu.style.display === '') {
+                                    menu.style.display = 'block';
                                 } else {
-                                    menu.style.opacity = '0';
-                                    menu.style.visibility = 'hidden';
-                                    menu.style.transform = 'translateY(-10px)';
+                                    menu.style.display = 'none';
                                 }
                             }
                         };
                         document.addEventListener('click', function(e) {
                             if (!e.target.closest('.admin-dropdown-wrapper')) {
                                 document.querySelectorAll('.admin-menu').forEach(m => {
-                                    m.style.opacity = '0';
-                                    m.style.visibility = 'hidden';
-                                    m.style.transform = 'translateY(-10px)';
+                                    m.style.display = 'none';
                                 });
                             }
                         });
@@ -120,7 +114,7 @@ export class AuthManager {
                 }
 
                 if (State.globalUserRestrictions && State.globalUserRestrictions.managers_access && State.globalUserRole !== 'admin') {
-                    clickAttr = `onclick="window.location.href='/managers.html'"`;
+                    clickAttr = ``; // No longer redirect to managers.html, we consolidated.
                 }
 
                 let roleHtml = `<span class="role ${roleClass}" ${clickAttr} style="cursor:pointer;">${roleText}</span>`;
@@ -129,9 +123,8 @@ export class AuthManager {
                     roleHtml = `
                     <div class="admin-dropdown-wrapper" style="position: relative; display: inline-block;">
                         ${roleHtml}
-                        <div class="admin-menu" style="position: absolute; top: 100%; left: 0; margin-top: 8px; background: rgba(15,23,42,0.95); border: 1px solid var(--panel-border); border-radius: 6px; overflow: hidden; opacity: 0; visibility: hidden; transform: translateY(-10px); transition: all 0.2s ease; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.5);">
-                            <a href="/admin/admin.html" style="display: block; padding: 8px 12px; color: white; text-decoration: none; font-size: 12px; white-space: nowrap; border-bottom: 1px solid var(--panel-border);" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='transparent'">🛡️ Admin Dashboard</a>
-                            <a href="/managers.html" style="display: block; padding: 8px 12px; color: white; text-decoration: none; font-size: 12px; white-space: nowrap;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='transparent'">📊 Managers Dashboard</a>
+                        <div class="admin-menu" style="position: absolute; top: 100%; left: 0; margin-top: 8px; background: #222; border: 1px solid var(--panel-border); border-radius: 2px; overflow: hidden; display: none; z-index: 100;">
+                            <a href="/admin/admin.html" style="display: block; padding: 8px 12px; color: white; text-decoration: none; font-size: 12px; white-space: nowrap; border-bottom: 1px solid var(--panel-border);" onmouseover="this.style.background='#2a2a2a'" onmouseout="this.style.background='transparent'">🛡️ Admin Dashboard</a>
                         </div>
                     </div>`;
                 }
@@ -166,6 +159,15 @@ export class AuthManager {
                 if (sdCard) {
                     sdCard.style.display = 'flex';
                 }
+
+                const goalsSection = document.getElementById('goalsSection');
+                if (goalsSection) goalsSection.style.display = 'block';
+
+                const pinnedItemsSection = document.getElementById('pinnedItemsSection');
+                if (pinnedItemsSection) pinnedItemsSection.style.display = 'block';
+
+                const managerDashboardHeader = document.getElementById('managerDashboardHeader');
+                if (managerDashboardHeader) managerDashboardHeader.style.display = hasManagerAccess ? 'flex' : 'none';
 
                 document.querySelectorAll('.filters input, .filters select').forEach(el => el.disabled = false);
 
