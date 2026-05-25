@@ -34,6 +34,9 @@ export class DashboardManager {
             let dateObj = new Date(sp.last_modified);
             let dateStr = isNaN(dateObj) ? "Unknown" : dateObj.toLocaleString();
             let uploaderStr = sp.uploaded_by ? sp.uploaded_by : "Unknown";
+            let avatarHtml = sp.uploader_avatar 
+                ? `<img src="${UIManager.escapeHtml(sp.uploader_avatar)}" style="width:16px; height:16px; border-radius:50%; margin-right:4px; vertical-align:middle;">` 
+                : `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="margin-right:4px;"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>`;
 
             let rowClass = sp.pinned ? "data-row pinned-row" : "data-row";
 
@@ -46,7 +49,7 @@ export class DashboardManager {
                 <td>${UIManager.escapeHtml(sp.poi)}</td>
                 <td>${UIManager.escapeHtml(sp.type)}</td>
                 <td>${displayHtml}</td>
-                <td><span style="background:#222; color:var(--text-secondary); border:1px solid var(--panel-border); padding:4px 8px; border-radius:2px; font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:4px;"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>${UIManager.escapeHtml(uploaderStr)}</span></td>
+                <td><span style="background:#222; color:var(--text-secondary); border:1px solid var(--panel-border); padding:4px 8px; border-radius:2px; font-size:12px; font-weight:600; display:inline-flex; align-items:center;">${avatarHtml}${UIManager.escapeHtml(uploaderStr)}</span></td>
                 <td>${dateStr}</td>
             `;
             tbody.appendChild(row);

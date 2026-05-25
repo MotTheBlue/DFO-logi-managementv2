@@ -8,7 +8,7 @@ export class ApprovalManager {
     static pendingStockpiles = [];
 
     static async openApprovals() {
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         if (!hasManagerAccess) {
             UIManager.showToast("Access Denied: Managers only.", "error");
             return;
@@ -78,16 +78,30 @@ export class ApprovalManager {
         let sp = this.pendingStockpiles.find(s => s.id === id);
         if (!sp) return;
 
-        let invHtml = '<ul style="margin: 0; padding-left: 20px;">';
+        let presentHtml = '<ul style="margin: 0; padding-left: 20px;">';
+        let regularHtml = '<ul style="margin: 0; padding-left: 20px; color: var(--text-secondary);">';
+        let hasPresent = false;
+        let hasRegular = false;
+
         (sp.inventory || []).forEach(item => {
-            invHtml += `<li><strong>${UIManager.escapeHtml(item.name)}</strong>: ${item.qty}</li>`;
+            if (item.qty > 0) {
+                presentHtml += `<li><strong>${UIManager.escapeHtml(item.name)}</strong>: ${item.qty}</li>`;
+                hasPresent = true;
+            } else {
+                regularHtml += `<li>${UIManager.escapeHtml(item.name)}: 0</li>`;
+                hasRegular = true;
+            }
         });
-        invHtml += '</ul>';
+        presentHtml += '</ul>';
+        regularHtml += '</ul>';
+
+        if (!hasPresent) presentHtml = '<p style="color:var(--text-secondary); margin-top:5px;"><em>No items currently present.</em></p>';
+        if (!hasRegular) regularHtml = '<p style="color:var(--text-secondary); margin-top:5px;"><em>None.</em></p>';
 
         let isNewType = !State.globalTemplates[sp.type];
-        let extraInfo = isNewType ? `<p style="color: var(--warning);"><strong>Note:</strong> '${sp.type}' is a new custom type.</p>` : '';
+        let extraInfo = isNewType ? `<p style="color: var(--warning);"><strong>Note:</strong> '${UIManager.escapeHtml(sp.type)}' is a new custom type.</p>` : '';
 
-        UIManager.showModal(`Contents of ${sp.name}`, `
+        UIManager.showModal(`Contents of ${UIManager.escapeHtml(sp.name)}`, `
             <div style="color: var(--text-primary); max-height: 400px; overflow-y: auto;">
                 <p><strong>Uploader:</strong> ${UIManager.escapeHtml(sp.uploaded_by)}</p>
                 <p><strong>Hex:</strong> ${UIManager.escapeHtml(sp.hex)}</p>
@@ -96,8 +110,11 @@ export class ApprovalManager {
                 <p><strong>SCode:</strong> ${sp.scode ? UIManager.escapeHtml(sp.scode) : 'Public'}</p>
                 ${extraInfo}
                 <hr style="border: none; border-top: 1px solid var(--panel-border); margin: 10px 0;">
-                <h4>Inventory Items</h4>
-                ${invHtml}
+                <h4 style="margin-bottom: 5px; color: var(--success);">Inventory Items Present</h4>
+                ${presentHtml}
+                <hr style="border: none; border-top: 1px solid var(--panel-border); margin: 10px 0;">
+                <h4 style="margin-bottom: 5px; color: var(--text-secondary);">Regular Inventory Items</h4>
+                ${regularHtml}
             </div>
         `);
     }
@@ -129,6 +146,7 @@ export class ApprovalManager {
             scode: sp.scode, 
             inventory: sp.inventory,
             uploaded_by: sp.uploaded_by,
+            uploader_avatar: sp.uploader_avatar,
             pinned: sp.is_facility ? true : false
         };
 
@@ -143,6 +161,7 @@ export class ApprovalManager {
             const { error: updErr } = await supabaseClient.from('stockpiles').update({
                 inventory: newSp.inventory,
                 uploaded_by: newSp.uploaded_by,
+                uploader_avatar: newSp.uploader_avatar,
                 last_modified: new Date().toISOString()
             }).eq('id', existingMatches[0].id);
 
@@ -170,14 +189,12 @@ export class ApprovalManager {
         let sp = this.pendingStockpiles.find(s => s.id === id);
         if (!sp) return;
 
-        if (await UIManager.customConfirm(`Are you sure you want to reject and delete pending stockpile '${sp.name}'?`)) {
-            const { error } = await supabaseClient.from('pending_stockpiles').delete().eq('id', id);
-            if (error) {
-                UIManager.showToast("Failed to reject: " + error.message, "error");
-            } else {
-                UIManager.showToast(`Rejected ${sp.name}.`, "success");
-                this.fetchPending();
-            }
+        const { error } = await supabaseClient.from('pending_stockpiles').delete().eq('id', id);
+        if (error) {
+            UIManager.showToast("Failed to reject: " + error.message, "error");
+        } else {
+            UIManager.showToast(`Rejected ${sp.name}.`, "success");
+            this.fetchPending();
         }
     }
 }

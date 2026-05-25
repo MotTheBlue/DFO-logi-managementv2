@@ -48,7 +48,7 @@ export class DatabaseManager {
             return;
         }
 
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         State.globalStockpiles = (spData || []).filter(sp => hasManagerAccess || !sp.hidden);
         State.globalInventories = {};
         State.globalValidItems = {};

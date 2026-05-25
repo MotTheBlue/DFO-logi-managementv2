@@ -50,11 +50,11 @@ export class InventoryManager {
         State.setModalInfo(id, name, type);
 
         const headerActions = document.getElementById('modalHeaderActions');
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         let isUserOrHigher = hasManagerAccess || State.globalUserRole === 'user';
         
         let pinBtn = hasManagerAccess 
-            ? `<button class="btn-icon" onclick="actionTogglePinnedFromModal(event)" title="Toggle Pin">📌</button>` 
+            ? `<button class="btn-icon" onclick="actionTogglePinnedFromModal(event)" title="Toggle Pin"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pin"><line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 11.2V6a3 3 0 0 0-6 0v5.2a2 2 0 0 1-1.11 1.35l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg></button>` 
             : '';
         
         let titleHtml = hasManagerAccess 
@@ -62,12 +62,9 @@ export class InventoryManager {
             : `<span>${UIManager.escapeHtml(name)}</span>`;
             
         let canDelete = hasManagerAccess;
-        let deleteBtn = canDelete 
-            ? `<button class="btn-icon" onclick="actionDeleteStockpileFromModal(event)" title="Delete Stockpile" style="color: #ef4444;">🗑️</button>` 
-            : '';
 
         let copyScodeBtn = isUserOrHigher
-            ? `<button class="btn-icon" onclick="actionCopyScodeFromModal(event)" title="Copy Scode">📋</button>`
+            ? `<button class="btn-icon" onclick="actionCopyScodeFromModal(event)" title="Copy Scode"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clipboard"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></button>`
             : '';
             
         let managerSettingsMenu = '';
@@ -77,20 +74,20 @@ export class InventoryManager {
             
             let deleteBtnHtml = '';
             if (canDelete) {
-                deleteBtnHtml = `<button class="btn-icon" style="color: #fca5a5;" title="Delete Stockpile" onclick="actionDeleteStockpileFromModal(event)">🗑️</button>`;
+                deleteBtnHtml = `<button class="btn-icon" style="color: #fca5a5;" title="Delete Stockpile" onclick="actionDeleteStockpileFromModal(event)"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>`;
             }
 
-            let hiddenIcon = isHidden ? '🔒' : '👁️‍🗨️';
+            let hiddenIcon = isHidden ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-off"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>' : '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
             let hiddenTitle = isHidden ? 'Make Public' : 'Restrict to Managers';
 
             managerSettingsMenu = `
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <button class="btn-icon" onclick="toggleManagerMenu()" title="Manager Settings">⚙️</button>
+                    <button class="btn-icon" onclick="toggleManagerMenu()" title="Manager Settings"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
                     <div id="managerMenuDropdown" style="display:none; align-items:center; gap:8px;">
-                        <button class="btn-icon" style="color: var(--accent);" title="Edit SCode" onclick="actionEditScodeFromModal(event)">✏️</button>
-                        ${deleteBtnHtml}
+                        <button class="btn-icon" style="color: var(--accent);" title="Edit SCode" onclick="actionEditScodeFromModal(event)"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-edit"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
                         <button class="btn-icon" title="${hiddenTitle}" onclick="actionToggleHiddenFromModal(event)" id="modalHiddenToggleBtn">${hiddenIcon}</button>
-                        <button class="btn-icon" title="Future Feature Template">➕</button>
+                        <button class="btn-icon" title="ButtonButton"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+                        ${deleteBtnHtml}
                     </div>
                 </div>
             `;
@@ -151,9 +148,10 @@ export class InventoryManager {
             let qtyDisplay = `<span class="inv-qty" style="color: white;">${item.qty}</span>`;
             
             let safeName = UIManager.escapeHtml(item.name);
+            let safeNameArg = safeName.replace(/'/g, "\\'");
             let targetBtnHtml = '';
             if (hasManagerAccess) {
-                targetBtnHtml = `<button class="btn-icon" onclick="inlineEditTarget(this, '${id}', '${safeName}', '${item.target}')" style="margin-left:12px; padding:4px 8px; font-size:11px;">Target</button>`;
+                targetBtnHtml = `<button class="btn-icon" onclick="inlineEditTarget(this, '${id}', '${safeNameArg}', '${item.target}')" style="margin-left:12px; padding:4px 8px; font-size:11px;">Target</button>`;
             }
             
             if (t > 0) {
@@ -175,7 +173,7 @@ export class InventoryManager {
             html += `<div class="inv-item ${prio > 0 ? `has-priority ${pClass}-border` : ''}">
                 <div style="display:flex; flex-direction:column; flex:1;">
                     <span style="color: white; font-weight: 500;">
-                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${item.name} ${warningHtml}
+                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${safeName} ${warningHtml}
                     </span>
                     ${breakdown}
                 </div>
@@ -194,7 +192,7 @@ export class InventoryManager {
     }
 
     static inlineEditTarget(btn, id, itemName, currentTarget) {
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         if (!hasManagerAccess) { UIManager.showToast("Action restricted.", "error"); return; }
         
         if (!this.hasShownTargetToast) {
@@ -247,7 +245,7 @@ export class InventoryManager {
     }
 
     static openTargetManager() {
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         if (!hasManagerAccess) { UIManager.showToast("Action restricted.", "error"); return; }
         if (!State.currentModalId || !State.currentModalType) return;
         
@@ -272,9 +270,11 @@ export class InventoryManager {
             html = "<em style='color:#64748b;'>All known items are already tracked in this stockpile!</em>";
         } else {
             itemsToRender.forEach((item, index) => {
-                html += `<div class="target-row target-manager-item" data-name="${UIManager.escapeHtml(item)}">
-                    <span>${item}</span>
-                    <button class="btn-icon" onclick="toggleMarkMissingItem(this, '${UIManager.escapeHtml(item)}')" style="font-size:18px; color:var(--accent);">➕</button>
+                let escapedItem = UIManager.escapeHtml(item);
+                let escapedItemArg = escapedItem.replace(/'/g, "\\'");
+                html += `<div class="target-row target-manager-item" data-name="${escapedItem}">
+                    <span>${escapedItem}</span>
+                    <button class="btn-icon" onclick="InventoryManager.toggleMarkMissingItem(this, '${escapedItemArg}')" style="font-size:18px; color:var(--accent);">➕</button>
                 </div>`;
             });
         }

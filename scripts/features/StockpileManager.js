@@ -8,7 +8,7 @@ export class StockpileManager {
         if(event) { event.preventDefault(); event.stopPropagation(); }
         UIManager.closeAllMenus();
         
-        let canPin = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRole === 'user' || State.globalUserRestrictions?.managers_access;
+        let canPin = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRole === 'user';
         if (!canPin) { UIManager.showToast("Action restricted.", "error"); return; }
         
         let sp = State.globalStockpiles.find(s => s.id === id);
@@ -30,7 +30,7 @@ export class StockpileManager {
 
     static async actionRename(event, id) {
         if(event) { event.preventDefault(); event.stopPropagation(); }
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         if (!hasManagerAccess) { UIManager.showToast("Action restricted.", "error"); return; }
         
         let sp = State.globalStockpiles.find(s => s.id === id);
@@ -74,7 +74,7 @@ export class StockpileManager {
         let sp = State.globalStockpiles.find(s => s.id === State.currentModalId);
         if (!sp) return;
 
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         if (!hasManagerAccess) { UIManager.showToast("Action restricted.", "error"); return; }
 
         let validCode = false;
@@ -109,7 +109,7 @@ export class StockpileManager {
         let sp = State.globalStockpiles.find(s => s.id === id);
         if (!sp) return;
 
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
 
         if (!hasManagerAccess) {
             UIManager.showToast("You do not have permission to delete this stockpile.", "error");
@@ -129,10 +129,14 @@ export class StockpileManager {
     }
 
     static async actionToggleHiddenFromModal(event) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
         if (!State.currentModalId) return;
         let sp = State.globalStockpiles.find(s => s.id === State.currentModalId);
         if (!sp) return;
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         if (!hasManagerAccess) { UIManager.showToast("Action restricted.", "error"); return; }
         
         let newHidden = !sp.hidden;
@@ -143,8 +147,17 @@ export class StockpileManager {
             sp.hidden = newHidden;
             UIManager.showToast(newHidden ? "Stockpile is now restricted to Managers." : "Stockpile is now public.", "success");
             
-            // Re-render the modal header so the icon updates immediately
-            InventoryManager.openInventory(State.currentModalId, State.currentModalName, State.currentModalType);
+            // Dynamically update the button instead of re-rendering the whole header (which closes the menu)
+            let toggleBtn = document.getElementById('modalHiddenToggleBtn');
+            if (toggleBtn) {
+                if (newHidden) {
+                    toggleBtn.title = 'Make Public';
+                    toggleBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-off"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+                } else {
+                    toggleBtn.title = 'Restrict to Managers';
+                    toggleBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+                }
+            }
             
             // Fetch database in background to update table
             DatabaseManager.fetchDatabase();

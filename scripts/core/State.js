@@ -2,7 +2,6 @@ export class StateManager {
     constructor() {
         this.globalUser = null;
         this.globalUserRole = null;
-        this.globalUserRestrictions = {};
         this.globalStockpiles = [];
         this.globalInventories = {};
         this.globalValidItems = {};

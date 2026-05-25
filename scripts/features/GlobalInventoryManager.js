@@ -507,7 +507,7 @@ export class GlobalInventoryManager {
         
         popover.innerHTML = `
             <input type="number" id="inlineTargetInput" value="${currentTarget}" style="width:70px; padding:4px; font-size:12px; background:#111; border:1px solid var(--panel-border); color:white; outline:none; border-radius:2px;">
-            <button class="btn btn-primary" style="padding:4px 8px; font-size:12px;" onclick="GlobalInventoryManager.commitTarget('${itemName}', document.getElementById('inlineTargetInput').value)">✓</button>
+            <button class="btn btn-primary" style="padding:4px 8px; font-size:12px;" onclick="GlobalInventoryManager.commitTarget('${UIManager.escapeHtml(itemName).replace(/'/g, "\\'")}', document.getElementById('inlineTargetInput').value)">✓</button>
         `;
         td.appendChild(popover);
         

@@ -29,7 +29,7 @@ export class UIManager {
         const toast = document.createElement('div');
         let icon = type === 'error' ? '❌' : type === 'warning' ? '⚠️' : type === 'info' ? 'ℹ️' : '✅';
         toast.className = `toast toast-${type}`;
-        toast.innerHTML = `<span style="font-size:18px;">${icon}</span> <span>${message}</span>`;
+        toast.innerHTML = `<span style="font-size:18px;">${icon}</span> <span>${this.escapeHtml(message)}</span>`;
         container.appendChild(toast);
         
         setTimeout(() => { 
@@ -119,8 +119,9 @@ export class UIManager {
             const currentValNormal = selectNormal.value; 
             selectNormal.innerHTML = '<option value="">All Types</option>';
             typesNormal.forEach(t => { 
+                let escapedT = this.escapeHtml(t);
                 let selected = (t === currentValNormal) ? "selected" : "";
-                selectNormal.innerHTML += `<option value="${t}" ${selected}>${t}</option>`; 
+                selectNormal.innerHTML += `<option value="${escapedT}" ${selected}>${escapedT}</option>`; 
             });
         }
 
@@ -130,8 +131,9 @@ export class UIManager {
             const currentValFacility = selectFacility.value; 
             selectFacility.innerHTML = '<option value="">All Types</option>';
             typesFacility.forEach(t => { 
+                let escapedT = this.escapeHtml(t);
                 let selected = (t === currentValFacility) ? "selected" : "";
-                selectFacility.innerHTML += `<option value="${t}" ${selected}>${t}</option>`; 
+                selectFacility.innerHTML += `<option value="${escapedT}" ${selected}>${escapedT}</option>`; 
             });
         }
     }

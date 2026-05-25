@@ -7,6 +7,9 @@ import { InventoryManager } from './features/InventoryManager.js';
 import { UploadManager } from './features/UploadManager.js';
 import { UIManager } from './ui/UIManager.js';
 import { GlobalInventoryManager } from './features/GlobalInventoryManager.js';
+import { ApprovalManager } from './features/ApprovalManager.js';
+import { State } from './core/State.js';
+import { DatabaseManager } from './db/DatabaseManager.js';
 
 // Initialize Settings
 Settings.loadSettings();
@@ -19,9 +22,7 @@ DashboardManager.attachEventListeners();
 window.onload = async function() { 
     UIManager.initClocks();
     try {
-        const { data: { session }, error } = await supabaseClient.auth.getSession();
-        if (error) console.error("Get session error:", error);
-        AuthManager.handleSessionState(session);
+        await AuthManager.initializeAuth();
 
         // Back to Top button logic
         window.addEventListener('scroll', () => {
@@ -52,11 +53,6 @@ window.onload = async function() {
     } catch (err) {
         console.error("Initialization error:", err);
     }
-
-    supabaseClient.auth.onAuthStateChange((event, session) => {
-        console.log("Auth state changed:", event);
-        AuthManager.handleSessionState(session);
-    });
 };
 
 // Expose needed methods to global window object for inline HTML event listeners
@@ -72,6 +68,7 @@ window.toggleSetting = (key, value) => {
     DashboardManager.renderAll();
 };
 window.DashboardManager = DashboardManager;
+window.DatabaseManager = DatabaseManager;
 
 window.actionTogglePinnedFromModal = (e) => StockpileManager.actionTogglePinnedFromModal(e);
 window.actionRenameFromModal = (e) => StockpileManager.actionRenameFromModal(e);
@@ -128,7 +125,5 @@ window.toggleManagerMenu = () => { const el = document.getElementById('managerMe
 
 window.actionToggleHiddenFromModal = (e) => StockpileManager.actionToggleHiddenFromModal(e);
 
-import { ApprovalManager } from './features/ApprovalManager.js';
 window.ApprovalManager = ApprovalManager;
 window.openApprovals = () => ApprovalManager.openApprovals();
-

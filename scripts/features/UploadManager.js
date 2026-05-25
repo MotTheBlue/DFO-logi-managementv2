@@ -49,7 +49,7 @@ export class UploadManager {
             parsedItemNames.push(itemName);
         }
         
-        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRestrictions?.managers_access;
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
 
         if (!State.globalTemplates[type]) {
             if (hasManagerAccess) {
@@ -74,7 +74,7 @@ export class UploadManager {
         }
         
         const isPublic = name.toLowerCase().includes("public");
-        const uploaderName = State.globalUser?.user_metadata?.full_name || State.globalUser?.user_metadata?.name || 'User';
+        const uploaderName = State.globalUser?.name || 'User';
         let existingSp = State.globalStockpiles.find(s => s.hex === hex && s.poi === poi && s.type === type && s.name === name && !!s.is_facility === isFacility);
         
         let scode = null;
@@ -115,7 +115,8 @@ export class UploadManager {
                 inventory: newInv,
                 coords: coords || existingSp.coords,
                 last_modified: new Date().toISOString(),
-                uploaded_by: uploaderName
+                uploaded_by: uploaderName,
+                uploader_avatar: State.globalUser?.avatar_url || ''
             }).eq('id', existingSp.id);
 
             if (error) {
@@ -130,7 +131,8 @@ export class UploadManager {
             const newSp = {
                 hex: hex, poi: poi, type: type, name: name, coords: coords,
                 is_facility: isFacility, scode: scode, inventory: parsedItems,
-                uploaded_by: uploaderName
+                uploaded_by: uploaderName,
+                uploader_avatar: State.globalUser?.avatar_url || ''
             };
             
             if (hasManagerAccess) {
@@ -146,16 +148,16 @@ export class UploadManager {
                 }
             } else {
                 // Check if they already have 2 or more pending
-                if (State.globalUser && State.globalUser.id) {
+                if (State.globalUser && State.globalUser.discord_id) {
                     const { data: existingPending, error: countErr } = await supabaseClient
                         .from('pending_stockpiles')
                         .select('*')
-                        .eq('uploader_id', State.globalUser.id);
+                        .eq('uploader_id', State.globalUser.discord_id);
                         
                     if (existingPending) {
                         let match = existingPending.find(s => s.name === name && s.hex === hex && s.poi === poi);
                         if (match) {
-                            newSp.uploader_id = State.globalUser.id;
+                            newSp.uploader_id = State.globalUser.discord_id;
                             const { error: updErr } = await supabaseClient.from('pending_stockpiles').update(newSp).eq('id', match.id);
                             if (updErr) UIManager.showToast("Failed to update pending stockpile: " + updErr.message, "error");
                             else {
@@ -173,7 +175,7 @@ export class UploadManager {
                     }
                 }
 
-                newSp.uploader_id = State.globalUser?.id;
+                newSp.uploader_id = State.globalUser?.discord_id;
                 const { error } = await supabaseClient.from('pending_stockpiles').insert(newSp);
                 
                 if (error) UIManager.showToast("Failed to submit to pending queue: " + error.message, "error");
