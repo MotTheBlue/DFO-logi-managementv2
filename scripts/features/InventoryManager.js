@@ -403,19 +403,32 @@ export class InventoryManager {
     static async commitTargetsToDatabase() {
         if (!State.currentModalId) return;
         
+        let hasActiveTarget = false;
+        
         if (State.globalInventories[State.currentModalId]) {
             State.globalInventories[State.currentModalId] = State.globalInventories[State.currentModalId].filter(i => {
                 let q = parseInt(i.qty) || 0;
                 let t = parseInt(i.target) || 0;
+                if (t > 0) hasActiveTarget = true;
                 return q > 0 || t > 0;
             });
         }
+        
+        let sp = State.globalStockpiles.find(s => s.id === State.currentModalId);
+        let updatePayload = { inventory: State.globalInventories[State.currentModalId] };
+        let autoPinned = false;
+        
+        if (hasActiveTarget && sp && !sp.pinned) {
+            updatePayload.pinned = true;
+            sp.pinned = true; // Update local state eagerly
+            autoPinned = true;
+        }
 
-        const { error } = await supabaseClient.from('stockpiles').update({ inventory: State.globalInventories[State.currentModalId] }).eq('id', State.currentModalId);
+        const { error } = await supabaseClient.from('stockpiles').update(updatePayload).eq('id', State.currentModalId);
         if (error) {
             UIManager.showToast(error.message, "error");
         } else {
-            UIManager.showToast("Targets successfully saved!", "success");
+            UIManager.showToast(autoPinned ? "Targets saved & stockpile pinned!" : "Targets successfully saved!", "success");
             DatabaseManager.fetchDatabase();
         }
     }

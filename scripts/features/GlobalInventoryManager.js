@@ -583,6 +583,9 @@ export class GlobalInventoryManager {
         }
 
         State.globalItemSettings[itemName].target = target;
+        if (target > 0) {
+            State.globalItemSettings[itemName].is_pinned = true;
+        }
         let currentState = State.globalItemSettings[itemName];
 
         this.renderAll();
