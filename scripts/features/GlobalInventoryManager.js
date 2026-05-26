@@ -26,21 +26,20 @@ export class GlobalInventoryManager {
                 if (!itemName) itemName = "Unknown Item";
                 
                 // --- CRATE CONVERSION LOGIC ---
-                let crateMultiplier = State.globalItemsConfig[itemName] || 1;
-                if (crateMultiplier > 1) {
-                    let baseName = itemName;
-                    let lower = baseName.toLowerCase();
-                    if (lower.endsWith("(crate)")) {
-                        baseName = baseName.substring(0, baseName.length - 7).trim();
-                    } else if (lower.endsWith("crate")) {
-                        baseName = baseName.substring(0, baseName.length - 5).trim();
-                    }
-                    
-                    if (baseName !== itemName && baseName.length > 0) {
-                        itemName = baseName;
-                        qty = originalQty * crateMultiplier;
-                        isCrate = true;
-                    }
+                let baseName = itemName;
+                let lower = baseName.toLowerCase();
+                if (lower.endsWith("(crate)")) {
+                    baseName = baseName.substring(0, baseName.length - 7).trim();
+                } else if (lower.endsWith("crate")) {
+                    baseName = baseName.substring(0, baseName.length - 5).trim();
+                }
+                
+                let crateMultiplier = State.globalItemsConfig[itemName] || State.globalItemsConfig[baseName] || 1;
+                
+                if (baseName !== itemName && baseName.length > 0) {
+                    itemName = baseName;
+                    qty = originalQty * crateMultiplier;
+                    isCrate = true;
                 }
                 // ------------------------------
                 
@@ -48,11 +47,15 @@ export class GlobalInventoryManager {
                     itemMap[itemName] = {
                         name: itemName,
                         totalQty: 0,
+                        individualQty: 0,
+                        cratedQty: 0,
                         locations: []
                     };
                 }
                 
                 itemMap[itemName].totalQty += qty;
+                if (isCrate) itemMap[itemName].cratedQty += originalQty;
+                else itemMap[itemName].individualQty += originalQty;
                 
                 // Track location
                 let locName = sp.display_name || sp.name;
@@ -140,6 +143,7 @@ export class GlobalInventoryManager {
         
         if (isDynamic && isItemDynamic && target > 0) {
             let progress = item.totalQty / target;
+            if (progress >= 1.0) return 0;
             if (progress < 0.30) return 1;
             if (progress < 0.50) return 2;
             if (progress < 0.70) return 3;
@@ -221,7 +225,7 @@ export class GlobalInventoryManager {
             let rowStyle = prio > 0 ? `background-color: var(--prio-${prio}-bg);` : 
                            (isPinned ? 'background-color: #112211;' : '');
             
-            html += `<tr class="data-row" style="${rowStyle}">
+            html += `<tr class="data-row" style="${rowStyle} cursor: pointer;" onclick="if(event.target.tagName !== 'BUTTON' && event.target.tagName !== 'svg' && event.target.tagName !== 'path' && event.target.tagName !== 'circle' && event.target.tagName !== 'line') { this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'table-row' : 'none'; }">
                 <td style="width: 45%;">
                     <div style="display:flex; align-items:center; color: white;">
                         ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${iconHtml}${UIManager.escapeHtml(item.name)}
@@ -242,6 +246,33 @@ export class GlobalInventoryManager {
                     <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="GlobalInventoryManager.actionSetTarget(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', ${target})" title="Set Global Target">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
                     </button>
+                </td>
+            </tr>`;
+            
+            let breakdownHtml = `<div style="padding: 10px 10px 10px 20px; display: flex; flex-direction: column; gap: 4px;">`;
+            let sortedLocations = [...item.locations].sort((a, b) => b.qty - a.qty);
+            sortedLocations.forEach(loc => {
+                let locBreakdown = '';
+                if (loc.cratedQty > 0 && loc.individualQty > 0) {
+                    locBreakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.individualQty.toLocaleString()} Individual • ${loc.cratedQty.toLocaleString()} Crates</div>`;
+                } else if (loc.cratedQty > 0) {
+                    locBreakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.cratedQty.toLocaleString()} Crates</div>`;
+                }
+                
+                let safeSpName = UIManager.escapeHtml(loc.spName).replace(/'/g, "\\'");
+                breakdownHtml += `<div class="stockpile-row" style="padding: 8px 12px; border: 1px solid var(--panel-border); background: #222; border-radius: 2px; display: flex; justify-content: space-between; align-items: flex-start; cursor: pointer;" onmouseover="this.style.background='#2a2a2a'" onmouseout="this.style.background='#222'" onclick="GlobalInventoryManager.copyStockpileName('${safeSpName}')" title="Click to copy name">
+                    <div style="display:flex; flex-direction:column; flex: 1;">
+                        <span style="font-size: 13px; line-height: 1.2; color: white;">${UIManager.escapeHtml(loc.spName)} <span style="color:#64748b; font-size:11px;">(${UIManager.escapeHtml(loc.hex)})</span></span>
+                        ${locBreakdown}
+                    </div>
+                    <span style="font-weight: 600; color: var(--accent);">${loc.qty.toLocaleString()}</span>
+                </div>`;
+            });
+            breakdownHtml += `</div>`;
+
+            html += `<tr style="display: none; background: #111;">
+                <td colspan="3" style="padding: 0; border-top: 1px solid #333;">
+                    ${breakdownHtml}
                 </td>
             </tr>`;
         });
@@ -400,7 +431,7 @@ export class GlobalInventoryManager {
         }
 
         if (!State.globalItemSettings[itemName]) {
-            State.globalItemSettings[itemName] = { is_pinned: false, priority: 5, target: 0 };
+            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0 };
         }
 
         // Toggle the requested field
@@ -648,16 +679,14 @@ export class GlobalInventoryManager {
                 </td>
                 <td style="text-align: center; padding: 10px; width: 25%;">
                     <input type="text" id="icon_input_${encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_')}" value="${UIManager.escapeHtml(iconUrl)}" placeholder="Icon URL"
+                        oninput="GlobalInventoryManager.actionUpdateIconLocal('${UIManager.escapeHtml(name).replace(/'/g, "\\'")}', this.value)"
                         style="width: 120px; padding: 4px; background: #111; color: white; border: 1px solid var(--panel-border); border-radius: 2px;">
                 </td>
                 <td style="text-align: right; padding: 10px; width: 25%;">
                     <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
                         <input type="number" id="crate_input_${encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_')}" value="${crateCount}" min="1" 
+                            oninput="GlobalInventoryManager.actionUpdateCrateLocal('${UIManager.escapeHtml(name).replace(/'/g, "\\'")}', this.value)"
                             style="width: 60px; padding: 4px; background: #111; color: white; border: 1px solid var(--panel-border); border-radius: 2px; text-align: center;">
-                        <button class="btn btn-secondary" style="padding: 0 10px; height: 28px; font-size: 12px; display: flex; align-items: center; gap: 6px;" 
-                            onclick="GlobalInventoryManager.actionSetCrateAmount(event, '${UIManager.escapeHtml(name).replace(/'/g, "\\'")}', this)" title="Save Crate Amount">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save
-                        </button>
                     </div>
                 </td>
             </tr>`;
@@ -676,7 +705,24 @@ export class GlobalInventoryManager {
         this.renderCrateSettings();
     }
 
-    static async actionSetCrateAmount(event, itemName, btnElem) {
+    static actionUpdateIconLocal(itemName, value) {
+        if (!State.globalItemSettings[itemName]) {
+            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0 };
+        }
+        State.globalItemSettings[itemName].item_icon = value.trim();
+        if (!State.dirtyItems) State.dirtyItems = new Set();
+        State.dirtyItems.add(itemName);
+    }
+
+    static actionUpdateCrateLocal(itemName, value) {
+        let newVal = parseInt(value, 10);
+        if (isNaN(newVal) || newVal < 1) newVal = 1;
+        State.globalItemsConfig[itemName] = newVal;
+        if (!State.dirtyItems) State.dirtyItems = new Set();
+        State.dirtyItems.add(itemName);
+    }
+
+    static async actionSaveAllCrateSettings(event) {
         if(event) { event.preventDefault(); event.stopPropagation(); }
         
         if (State.globalUserRole !== 'manager' && State.globalUserRole !== 'admin') { 
@@ -684,42 +730,47 @@ export class GlobalInventoryManager {
             return; 
         }
 
-        let inputElem = document.getElementById('crate_input_' + encodeURIComponent(itemName).replace(/[^a-zA-Z0-9]/g, '_'));
-        if (!inputElem) return;
+        if (!State.dirtyItems || State.dirtyItems.size === 0) {
+            UIManager.showToast("No changes to save.", "info");
+            return;
+        }
 
-        let newVal = parseInt(inputElem.value, 10);
-        if (isNaN(newVal) || newVal < 1) newVal = 1;
-        inputElem.value = newVal;
+        const btnElem = document.getElementById('saveAllCrateSettingsBtn');
+        let originalHtml = "";
+        if (btnElem) {
+            originalHtml = btnElem.innerHTML;
+            btnElem.innerHTML = "⏳ Saving...";
+            btnElem.disabled = true;
+        }
 
-        let iconInputElem = document.getElementById('icon_input_' + encodeURIComponent(itemName).replace(/[^a-zA-Z0-9]/g, '_'));
-        let newIcon = iconInputElem ? iconInputElem.value.trim() : "";
+        const rowsToSave = [];
+        for (let itemName of State.dirtyItems) {
+            let crateCount = State.globalItemsConfig[itemName] || 1;
+            let currentState = State.globalItemSettings[itemName] || { is_pinned: false, priority: 0, target: 0 };
+            
+            rowsToSave.push({
+                item_name: itemName,
+                crate_amount: crateCount,
+                item_icon: currentState.item_icon || null,
+                is_pinned: currentState.is_pinned || false,
+                priority: currentState.priority || 0,
+                target: currentState.target || 0
+            });
+        }
 
-        btnElem.innerText = "⏳";
-        btnElem.disabled = true;
+        const { error } = await supabaseClient.from('item_settings').upsert(rowsToSave, { onConflict: 'item_name' });
 
-        let currentState = State.globalItemSettings[itemName] || { is_pinned: false, priority: 0, target: 0 };
-        
-        const { error } = await supabaseClient.from('item_settings').upsert({
-            item_name: itemName,
-            crate_amount: newVal,
-            item_icon: newIcon || null,
-            is_pinned: currentState.is_pinned,
-            priority: currentState.priority || 0,
-            target: currentState.target || 0
-        }, { onConflict: 'item_name' });
-
-        btnElem.disabled = false;
+        if (btnElem) {
+            btnElem.innerHTML = originalHtml;
+            btnElem.disabled = false;
+        }
         
         if (error) {
-            console.error("Error setting crate amount:", error);
-            UIManager.showToast("Failed to save crate amount.", "error");
-            btnElem.innerText = "💾 Save";
+            console.error("Error saving crate settings:", error);
+            UIManager.showToast("Failed to save crate settings.", "error");
         } else {
-            UIManager.showToast(`Saved crate count for ${itemName}.`, "success");
-            btnElem.innerText = "💾 Save";
-            State.globalItemsConfig[itemName] = newVal;
-            if (!State.globalItemSettings[itemName]) State.globalItemSettings[itemName] = {};
-            State.globalItemSettings[itemName].item_icon = newIcon;
+            UIManager.showToast(`Saved settings for ${rowsToSave.length} items.`, "success");
+            State.dirtyItems.clear();
             
             // Recompute inventory with new crate logic
             this.computeGlobalInventory();

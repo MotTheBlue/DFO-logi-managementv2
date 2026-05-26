@@ -18,6 +18,7 @@ export class DatabaseManager {
         }
 
         const { data: sData } = await supabaseClient.from('item_settings').select('*');
+        State.dirtyItems = new Set();
         if (sData) {
             State.globalItemSettings = {};
             State.globalItemsConfig = {};

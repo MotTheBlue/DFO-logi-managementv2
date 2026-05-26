@@ -402,6 +402,9 @@
                 </div>
                 <div style="display: flex; gap: 15px; align-items: center;">
                     <span style="font-size: 13px; color: var(--text-secondary);">Define crate counts for items to be used in calculations</span>
+                    <button id="saveAllCrateSettingsBtn" class="btn btn-primary" onclick="GlobalInventoryManager.actionSaveAllCrateSettings(event)" style="display: flex; align-items: center; gap: 6px; height: 36px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save All
+                    </button>
                     <button class="btn btn-secondary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;" title="Refresh">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                     </button>
@@ -445,7 +448,7 @@
                 <li><strong>Icon URL:</strong> Paste a direct image URL (e.g. from the wiki) to display an icon next to this item name throughout the application.</li>
                 <li><strong>Crate Amount:</strong> Define how many individual items are packed inside a single crate. The system will automatically multiply crate counts by this number.</li>
                 <li>E.g., If "8mm" has a crate amount of 40, and someone uploads a stockpile with 2 "8mm" crates, the system records 80 individual 8mm.</li>
-                <li>Press <strong>Save</strong> next to any row to apply your updates instantly.</li>
+                <li>Press <strong>Save All</strong> at the top right of the table to apply all your updates at once.</li>
             </ul>
         </div>
     </div>

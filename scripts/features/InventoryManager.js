@@ -17,18 +17,17 @@ export class InventoryManager {
             let isCrate = false;
             let itemName = item.name ? String(item.name).trim() : "Unknown Item";
             
-            let crateMultiplier = State.globalItemsConfig[itemName] || 1;
-            if (crateMultiplier > 1) {
-                let baseName = itemName;
-                let lower = baseName.toLowerCase();
-                if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
-                else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
-                
-                if (baseName !== itemName && baseName.length > 0) {
-                    itemName = baseName;
-                    qty = originalQty * crateMultiplier;
-                    isCrate = true;
-                }
+            let baseName = itemName;
+            let lower = baseName.toLowerCase();
+            if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+            else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+            
+            let crateMultiplier = State.globalItemsConfig[itemName] || State.globalItemsConfig[baseName] || 1;
+            
+            if (baseName !== itemName && baseName.length > 0) {
+                itemName = baseName;
+                qty = originalQty * crateMultiplier;
+                isCrate = true;
             }
             
             if (!itemMap[itemName]) {
