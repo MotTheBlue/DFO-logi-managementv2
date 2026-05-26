@@ -5,6 +5,7 @@ import { DatabaseManager } from '../db/DatabaseManager.js';
 import { Settings } from '../core/Settings.js';
 
 export class InventoryManager {
+    static currentSort = { column: 'name', direction: 'asc' };
     static markedMissingItems = new Set();
     static hasShownTargetToast = false;
 
@@ -93,13 +94,30 @@ export class InventoryManager {
             `;
         }
 
+        let uploaderSubtext = '';
+        let spObj = State.globalStockpiles.find(s => s.id === id);
+        if (spObj && spObj.uploader) {
+            let initialUploader = State.globalUsersMap[spObj.uploader];
+            if (initialUploader) {
+                let tooltipAvatar = initialUploader.avatar_url 
+                    ? `<img src='${UIManager.escapeHtml(initialUploader.avatar_url)}' style='width:14px; height:14px; border-radius:50%; margin-right:4px; vertical-align:middle;'>`
+                    : ``;
+                uploaderSubtext = `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 4px; display:flex; align-items:center;">
+                    Uploaded by: <span style="margin-left: 4px; display:flex; align-items:center; color: var(--text-primary);">${tooltipAvatar} ${UIManager.escapeHtml(initialUploader.name)}</span>
+                </div>`;
+            }
+        }
+
         headerActions.innerHTML = `
             <div style="display:flex; align-items:center; gap:8px;">
                 ${pinBtn}
                 ${copyScodeBtn}
                 ${managerSettingsMenu}
             </div>
-            <h3 style="margin:0; font-weight:600; margin-left: 5px;">${titleHtml} Contents</h3>
+            <div style="display:flex; flex-direction:column; margin-left: 5px;">
+                <h3 style="margin:0; font-weight:600;">${titleHtml} Contents</h3>
+                ${uploaderSubtext}
+            </div>
         `;
 
         const massTargetBtnContainer = document.getElementById('massTargetBtnContainer');
@@ -123,13 +141,50 @@ export class InventoryManager {
         }
         
         let sortedInv = [...inv].sort((a, b) => {
-            let aPrio = State.globalItemSettings[a.name]?.priority || 0;
-            let bPrio = State.globalItemSettings[b.name]?.priority || 0;
-            let sortAPrio = aPrio === 0 ? 99 : aPrio;
-            let sortBPrio = bPrio === 0 ? 99 : bPrio;
-            if (sortAPrio !== sortBPrio) return sortAPrio - sortBPrio;
-            return String(a.name).localeCompare(String(b.name));
+            let valA, valB;
+            switch(this.currentSort.column) {
+                case 'name':
+                    let aPrio = State.globalItemSettings[a.name]?.priority || 0;
+                    let bPrio = State.globalItemSettings[b.name]?.priority || 0;
+                    let sortAPrio = aPrio === 0 ? 99 : aPrio;
+                    let sortBPrio = bPrio === 0 ? 99 : bPrio;
+                    if (sortAPrio !== sortBPrio) return (sortAPrio - sortBPrio) * (this.currentSort.direction === 'asc' ? 1 : -1);
+                    valA = String(a.name).toLowerCase();
+                    valB = String(b.name).toLowerCase();
+                    break;
+                case 'quantity':
+                    valA = parseInt(a.qty) || 0;
+                    valB = parseInt(b.qty) || 0;
+                    break;
+                case 'target':
+                    valA = parseInt(a.target) || 0;
+                    valB = parseInt(b.target) || 0;
+                    break;
+            }
+            if (valA < valB) return this.currentSort.direction === 'asc' ? -1 : 1;
+            if (valA > valB) return this.currentSort.direction === 'asc' ? 1 : -1;
+            return 0;
         });
+
+        let sortHtml = `<table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th onclick="InventoryManager.actionSort('${id}', 'name')" style="padding: 10px; text-align: left; border-bottom: 1px solid var(--panel-border); cursor: pointer;">
+                        Name ${this.currentSort.column === 'name' ? (this.currentSort.direction === 'asc' ? '▲' : '▼') : ''}
+                    </th>
+                    <th onclick="InventoryManager.actionSort('${id}', 'quantity')" style="padding: 10px; text-align: right; border-bottom: 1px solid var(--panel-border); cursor: pointer; width: 120px;">
+                        Quantity ${this.currentSort.column === 'quantity' ? (this.currentSort.direction === 'asc' ? '▲' : '▼') : ''}
+                    </th>
+                    <th onclick="InventoryManager.actionSort('${id}', 'target')" style="padding: 10px; text-align: right; border-bottom: 1px solid var(--panel-border); cursor: pointer; width: 120px;">
+                        Target ${this.currentSort.column === 'target' ? (this.currentSort.direction === 'asc' ? '▲' : '▼') : ''}
+                    </th>
+                </tr>
+            </thead>
+        </table>`;
+        document.getElementById('modalSortHeaders').innerHTML = sortHtml;
+
+        html += `<table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+            <tbody>`;
 
         sortedInv.forEach(item => {
             if (searchTerm !== "" && !item.name.toLowerCase().includes(searchTerm)) return;
@@ -163,6 +218,10 @@ export class InventoryManager {
             let pClass = prio > 0 ? `priority-${prio}` : '';
             let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
             
+            let iconHtml = State.globalItemSettings[item.name]?.item_icon 
+                ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[item.name].item_icon)}" referrerpolicy="no-referrer" style="width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 8px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
+                : '';
+
             let breakdown = '';
             if (item.cratedQty > 0 && item.individualQty > 0) {
                 breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.individualQty.toLocaleString()} Individual • ${item.cratedQty.toLocaleString()} Crates</div>`;
@@ -170,25 +229,42 @@ export class InventoryManager {
                 breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.cratedQty.toLocaleString()} Crates</div>`;
             }
 
-            html += `<div class="inv-item ${prio > 0 ? `has-priority ${pClass}-border` : ''}">
-                <div style="display:flex; flex-direction:column; flex:1;">
-                    <span style="color: white; font-weight: 500;">
-                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${safeName} ${warningHtml}
-                    </span>
-                    ${breakdown}
-                </div>
-                <div class="qty-box">
+            html += `<tr class="data-row" style="border-bottom: 1px solid #333; ${prio > 0 ? `background-color: var(--prio-${prio}-bg);` : ''}">
+                <td style="padding: 10px; ${prio > 0 ? `border-left: 2px solid var(--prio-${prio});` : ''}">
+                    <div style="display:flex; flex-direction:column;">
+                        <span style="color: white; font-weight: 500; display:flex; align-items:center;">
+                            ${prio > 0 ? `<span class="priority-num priority-${prio}">${rom}</span> ` : ''}${iconHtml}${safeName} ${warningHtml}
+                        </span>
+                        ${breakdown}
+                    </div>
+                </td>
+                <td style="padding: 10px; text-align: right; vertical-align: middle; width: 120px;">
                     ${qtyDisplay}
+                </td>
+                <td style="padding: 10px; text-align: right; vertical-align: middle; width: 120px;">
+                    ${t > 0 ? `<span style="margin-right:8px; color:var(--text-secondary);">${t}</span>` : ''}
                     ${targetBtnHtml}
-                </div>
-            </div>`;
+                </td>
+            </tr>`;
         });
+        html += `</tbody></table>`;
 
         if (visibleCount === 0) {
             html = "<em style='color:#64748b;'>No items with quantity > 0 or active targets.</em>";
         }
         
         document.getElementById('modalBody').innerHTML = html;
+    }
+
+    static actionSort(stockpileId, column) {
+        if (this.currentSort.column === column) {
+            this.currentSort.direction = this.currentSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            this.currentSort.column = column;
+            this.currentSort.direction = 'asc';
+        }
+        let sp = State.globalStockpiles.find(s => s.id === stockpileId);
+        if (sp) this.openInventory(sp.id, sp.name, sp.type);
     }
 
     static inlineEditTarget(btn, id, itemName, currentTarget) {
@@ -274,7 +350,9 @@ export class InventoryManager {
                 let escapedItemArg = escapedItem.replace(/'/g, "\\'");
                 html += `<div class="target-row target-manager-item" data-name="${escapedItem}">
                     <span>${escapedItem}</span>
-                    <button class="btn-icon" onclick="InventoryManager.toggleMarkMissingItem(this, '${escapedItemArg}')" style="font-size:18px; color:var(--accent);">➕</button>
+                    <button class="btn-icon" onclick="toggleMarkMissingItem(this, '${escapedItemArg}')" style="font-size:18px; color:var(--accent);">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+                    </button>
                 </div>`;
             });
         }
@@ -284,11 +362,11 @@ export class InventoryManager {
     static toggleMarkMissingItem(btn, itemName) {
         if (this.markedMissingItems.has(itemName)) {
             this.markedMissingItems.delete(itemName);
-            btn.innerHTML = '➕';
+            btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>';
             btn.style.color = 'var(--accent)';
         } else {
             this.markedMissingItems.add(itemName);
-            btn.innerHTML = '✅';
+            btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
             btn.style.color = 'var(--success)';
         }
     }

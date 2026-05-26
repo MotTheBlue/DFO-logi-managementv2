@@ -5,6 +5,7 @@ import { Settings } from '../core/Settings.js';
 
 export class GlobalInventoryManager {
     static globalItems = [];
+    static currentCrateSort = { column: 'name', direction: 'asc' };
     static currentSort = { column: 'qty', direction: 'desc' };
 
     static computeGlobalInventory() {
@@ -213,22 +214,25 @@ export class GlobalInventoryManager {
             let pClass = prio > 0 ? `priority-${prio}` : '';
             let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
             
+            let iconHtml = State.globalItemSettings[item.name]?.item_icon 
+                ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[item.name].item_icon)}" referrerpolicy="no-referrer" style="width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 8px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
+                : '';
+            
             let rowStyle = prio > 0 ? `background-color: var(--prio-${prio}-bg);` : 
                            (isPinned ? 'background-color: #112211;' : '');
             
             html += `<tr class="data-row" style="${rowStyle}">
-                <td>
+                <td style="width: 45%;">
                     <div style="display:flex; align-items:center; color: white;">
-                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}
-                        ${UIManager.escapeHtml(item.name)}
+                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${iconHtml}${UIManager.escapeHtml(item.name)}
                     </div>
                 </td>
-                <td style="font-weight: 600;">
+                <td style="font-weight: 600; width: 35%;">
                     ${target > 0 
                         ? `<span class="goal-text ${target > 0 ? (item.totalQty >= target ? 'goal-met' : item.totalQty >= target * 0.5 ? 'goal-halfway' : 'goal-under') : ''}">${item.totalQty.toLocaleString()} / ${target.toLocaleString()}</span>` 
                         : `<span style="color: white;">${item.totalQty.toLocaleString()}</span>`}
                 </td>
-                <td style="text-align: right;">
+                <td style="text-align: right; width: 20%;">
                     <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px; ${isPinned ? 'background-color: #112211; color: #10b981; border-color: #112211;' : ''}" onclick="GlobalInventoryManager.actionToggleSetting(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', 'is_pinned')" title="Toggle Pin">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 11.2V6a3 3 0 0 0-6 0v5.2a2 2 0 0 1-1.11 1.35l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
                     </button>
@@ -306,12 +310,16 @@ export class GlobalInventoryManager {
             let statusClass = target > 0 ? (q >= target ? 'goal-met' : q >= target * 0.5 ? 'goal-halfway' : 'goal-under') : '';
             let targetDisplay = target > 0 ? `<span class="goal-text ${statusClass}" style="margin-left: 8px; font-size: 14px;">/ ${target.toLocaleString()}</span>` : '';
 
+            let iconHtml = State.globalItemSettings[item.name]?.item_icon 
+                ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[item.name].item_icon)}" referrerpolicy="no-referrer" style="width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 8px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
+                : '';
+
             html += `<div class="global-item-row draggable-global-card" ${dragAttr} data-name="${UIManager.escapeHtml(item.name)}" style="padding: 10px 14px; border-bottom: 1px solid var(--panel-border); background: ${prio > 0 ? `var(--prio-${prio}-bg)` : 'transparent'}; border-left: ${prio > 0 ? `3px solid var(--prio-${prio})` : 'none'};">
                 <details style="cursor: pointer; width: 100%;" name="globalAccordion" ontoggle="GlobalInventoryManager.handleAccordion(this)">
                     <summary style="display: flex; justify-content: space-between; align-items: center; list-style: none; outline: none; user-select: none;">
                         <span style="font-weight: 500; font-size: 15px; color: white; display: flex; align-items: center;">
                             ${prio > 0 ? `<span class="priority-num ${pClass}" style="font-size:13px; margin-right: 8px;">${rom}</span>` : ''} 
-                            ${UIManager.escapeHtml(item.name)}
+                            ${iconHtml}${UIManager.escapeHtml(item.name)}
                         </span>
                         <div>
                             ${target > 0 
@@ -584,11 +592,41 @@ export class GlobalInventoryManager {
         Object.keys(State.globalItemSettings).forEach(name => allItems.add(name));
         Object.keys(State.globalItemsConfig).forEach(name => allItems.add(name));
 
-        let itemsArray = Array.from(allItems).sort();
+        let itemsArray = Array.from(allItems);
+
+        itemsArray.sort((a, b) => {
+            let valA, valB;
+            if (this.currentCrateSort.column === 'name') {
+                valA = a.toLowerCase();
+                valB = b.toLowerCase();
+            } else if (this.currentCrateSort.column === 'crate') {
+                valA = State.globalItemsConfig[a] || 1;
+                valB = State.globalItemsConfig[b] || 1;
+            }
+            if (valA < valB) return this.currentCrateSort.direction === 'asc' ? -1 : 1;
+            if (valA > valB) return this.currentCrateSort.direction === 'asc' ? 1 : -1;
+            // secondary sort by name if crate amounts are equal
+            if (this.currentCrateSort.column === 'crate') {
+                return a.toLowerCase().localeCompare(b.toLowerCase());
+            }
+            return 0;
+        });
+
+        // Update sort icons
+        let iconName = document.getElementById('crateSortIconName');
+        let iconCrate = document.getElementById('crateSortIconCrate');
+        if (iconName) iconName.innerText = this.currentCrateSort.column === 'name' ? (this.currentCrateSort.direction === 'asc' ? '▲' : '▼') : '';
+        if (iconCrate) iconCrate.innerText = this.currentCrateSort.column === 'crate' ? (this.currentCrateSort.direction === 'asc' ? '▲' : '▼') : '';
+
+        let showOnlyCrates = document.getElementById('filterShowOnlyCrates')?.checked;
 
         let filtered = itemsArray.filter(name => {
-            if (searchTerm !== "") {
-                return name.toLowerCase().includes(searchTerm);
+            if (searchTerm !== "" && !name.toLowerCase().includes(searchTerm)) {
+                return false;
+            }
+            if (showOnlyCrates) {
+                let hasCrate = State.globalItemsConfig[name] && State.globalItemsConfig[name] > 1;
+                if (!hasCrate) return false;
             }
             return true;
         });
@@ -601,13 +639,18 @@ export class GlobalInventoryManager {
         let html = '';
         filtered.forEach(name => {
             let crateCount = State.globalItemsConfig[name] || 1;
+            let iconUrl = State.globalItemSettings[name]?.item_icon || "";
             
             html += `
             <tr style="border-bottom: 1px solid var(--panel-border);">
-                <td style="color: var(--text-primary); font-weight: 500; padding: 10px;">
+                <td style="color: var(--text-primary); font-weight: 500; padding: 10px; width: 50%;">
                     ${UIManager.escapeHtml(name)}
                 </td>
-                <td style="text-align: right; padding: 10px;">
+                <td style="text-align: center; padding: 10px; width: 25%;">
+                    <input type="text" id="icon_input_${encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_')}" value="${UIManager.escapeHtml(iconUrl)}" placeholder="Icon URL"
+                        style="width: 120px; padding: 4px; background: #111; color: white; border: 1px solid var(--panel-border); border-radius: 2px;">
+                </td>
+                <td style="text-align: right; padding: 10px; width: 25%;">
                     <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
                         <input type="number" id="crate_input_${encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_')}" value="${crateCount}" min="1" 
                             style="width: 60px; padding: 4px; background: #111; color: white; border: 1px solid var(--panel-border); border-radius: 2px; text-align: center;">
@@ -621,6 +664,16 @@ export class GlobalInventoryManager {
         });
 
         tbody.innerHTML = html;
+    }
+
+    static actionSortCrate(column) {
+        if (this.currentCrateSort.column === column) {
+            this.currentCrateSort.direction = this.currentCrateSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            this.currentCrateSort.column = column;
+            this.currentCrateSort.direction = 'asc';
+        }
+        this.renderCrateSettings();
     }
 
     static async actionSetCrateAmount(event, itemName, btnElem) {
@@ -638,12 +691,21 @@ export class GlobalInventoryManager {
         if (isNaN(newVal) || newVal < 1) newVal = 1;
         inputElem.value = newVal;
 
+        let iconInputElem = document.getElementById('icon_input_' + encodeURIComponent(itemName).replace(/[^a-zA-Z0-9]/g, '_'));
+        let newIcon = iconInputElem ? iconInputElem.value.trim() : "";
+
         btnElem.innerText = "⏳";
         btnElem.disabled = true;
 
+        let currentState = State.globalItemSettings[itemName] || { is_pinned: false, priority: 0, target: 0 };
+        
         const { error } = await supabaseClient.from('item_settings').upsert({
             item_name: itemName,
-            crate_amount: newVal
+            crate_amount: newVal,
+            item_icon: newIcon || null,
+            is_pinned: currentState.is_pinned,
+            priority: currentState.priority || 0,
+            target: currentState.target || 0
         }, { onConflict: 'item_name' });
 
         btnElem.disabled = false;
@@ -656,6 +718,8 @@ export class GlobalInventoryManager {
             UIManager.showToast(`Saved crate count for ${itemName}.`, "success");
             btnElem.innerText = "💾 Save";
             State.globalItemsConfig[itemName] = newVal;
+            if (!State.globalItemSettings[itemName]) State.globalItemSettings[itemName] = {};
+            State.globalItemSettings[itemName].item_icon = newIcon;
             
             // Recompute inventory with new crate logic
             this.computeGlobalInventory();

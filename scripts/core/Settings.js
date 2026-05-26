@@ -1,6 +1,6 @@
 export class SettingsManager {
     constructor() {
-        this.logiPreferences = { group_hex: true, enable_reordering: false, hexOrder: [], cardOrder: {}, extend_filter_to_modal: true };
+        this.logiPreferences = { group_hex: true, enable_reordering: false, hexOrder: [], cardOrder: {}, extend_filter_to_modal: true, legacy_csv_upload: false };
         this.onChangeCallbacks = [];
     }
 
@@ -22,6 +22,8 @@ export class SettingsManager {
         if (reorderEl) reorderEl.checked = this.logiPreferences.enable_reordering;
         const extendFilterEl = document.getElementById('settingExtendFilter');
         if (extendFilterEl) extendFilterEl.checked = this.logiPreferences.extend_filter_to_modal;
+        const legacyCsvEl = document.getElementById('settingLegacyCsv');
+        if (legacyCsvEl) legacyCsvEl.checked = this.logiPreferences.legacy_csv_upload;
     }
 
     toggleSetting(key, value) {

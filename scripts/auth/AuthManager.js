@@ -68,7 +68,7 @@ export class AuthManager {
             const loginBtn = document.getElementById('loginBtn');
             const logoutBtn = document.getElementById('logoutBtn');
             const tableBody = document.getElementById('tableBody');
-            const uploadBtn = document.getElementById('stockpileUploadBtn');
+            const uploadWrapper = document.getElementById('uploadWrapper');
 
             if (isLoggedIn) {
                 const discordUser = JSON.parse(localStorage.getItem('discord_user') || '{}');
@@ -95,7 +95,7 @@ export class AuthManager {
                     
                     State.globalUserRole = null;
                     if (loginBtn) loginBtn.style.display = 'none';
-                    if (uploadBtn) uploadBtn.style.display = 'none';
+                    if (uploadWrapper) uploadWrapper.style.display = 'none';
 
                     const discordName = discordUser.name || 'User';
                     const userBadge = document.getElementById('userBadge');
@@ -143,7 +143,7 @@ export class AuthManager {
 
                 if (loginBtn) loginBtn.style.display = 'none';
                 let isUserOrHigher = State.globalUserRole === 'admin' || State.globalUserRole === 'manager' || State.globalUserRole === 'user';
-                if (uploadBtn) uploadBtn.style.display = isUserOrHigher ? 'inline-block' : 'none';
+                if (uploadWrapper) uploadWrapper.style.display = isUserOrHigher ? 'flex' : 'none';
 
                 const discordName = discordUser.name || 'User';
 
@@ -197,8 +197,9 @@ export class AuthManager {
                         ${roleHtml}
                         <div class="admin-menu" style="position: absolute; top: 100%; left: 0; margin-top: 8px; background: #222; border: 1px solid var(--panel-border); border-radius: 2px; overflow: hidden; display: none; z-index: 100;">
                             <a href="admin/admin.html" style="display: flex; align-items: center; gap: 6px; padding: 8px 12px; color: white; text-decoration: none; font-size: 12px; white-space: nowrap; border-bottom: 1px solid var(--panel-border);" onmouseover="this.style.background='#2a2a2a'" onmouseout="this.style.background='transparent'">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+                                <i data-lucide="shield-alert" style="width:14px; height:14px;"></i>
                                 Admin Dashboard
+                                <span id="adminPendingUsersDot" class="indicator-dot" style="display:none;"></span>
                             </a>
                         </div>
                     </div>`;
@@ -209,17 +210,43 @@ export class AuthManager {
                     userBadge.innerHTML = `${roleHtml} ${avatarHtml} <span style="font-size:14px; margin-right: 8px;">${UIManager.escapeHtml(discordName)}</span> <button class="btn btn-danger" style="height:28px; padding: 0 10px; font-size:12px; border-radius: 6px;" onclick="signOut()" title="Logout"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>Logout</button>`;
                     userBadge.style.display = 'flex';
                     userBadge.style.alignItems = 'center';
+                    if (window.lucide) window.lucide.createIcons();
                 }
 
                 let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
 
+                if (hasManagerAccess) {
+                    supabaseClient.from('pending_stockpiles').select('id', { count: 'exact', head: true }).then(({ count, error }) => {
+                        if (!error && count > 0) {
+                            let dot = document.getElementById('pendingApprovalsDot');
+                            if (dot) {
+                                dot.style.display = 'inline-flex';
+                                dot.textContent = count;
+                            }
+                            let mDot = document.getElementById('pendingApprovalsModalDot');
+                            if (mDot) {
+                                mDot.style.display = 'inline-flex';
+                                mDot.textContent = count;
+                            }
+                        }
+                    });
+
+                    if (State.globalUserRole === 'admin') {
+                        supabaseClient.from('users').select('discord_id', { count: 'exact', head: true }).eq('access_level', 'recruit').then(({ count, error }) => {
+                            if (!error && count > 0) {
+                                let dot = document.getElementById('adminPendingUsersDot');
+                                if (dot) {
+                                    dot.style.display = 'inline-flex';
+                                    dot.textContent = count;
+                                }
+                            }
+                        });
+                    }
+                }
+
                 const fdCard = document.getElementById('facilityDatabaseCard');
-                const facilityBtn = document.getElementById('facilityUploadBtn');
                 if (fdCard) {
                     fdCard.style.display = hasManagerAccess ? 'flex' : 'none';
-                }
-                if (facilityBtn) {
-                    facilityBtn.style.display = (hasManagerAccess && isUserOrHigher) ? 'inline-block' : 'none';
                 }
 
                 const giCard = document.getElementById('globalInventoryCard');

@@ -4,17 +4,16 @@ import { UIManager } from '../ui/UIManager.js';
 import { DatabaseManager } from '../db/DatabaseManager.js';
 
 export class UploadManager {
-    static async processUpload(isFacilityBtn = false) {
-        const isFacility = isFacilityBtn;
-        const text = document.getElementById('csvInput').value.trim();
-        if (!text) { UIManager.showToast("Input is empty.", "error"); return; }
-        
+    static pendingUploadData = null;
+    static previewSort = { column: 'name', direction: 'asc' };
+
+    static parseCSVData(text) {
         const lines = text.split("\n").map(l => l.trim()).filter(l => l !== "");
         const firstLine = lines[0].split(",");
-        if (firstLine.length < 2) { UIManager.showToast("Invalid first line format.", "error"); return; }
+        if (firstLine.length < 2) { UIManager.showToast("Invalid first line format.", "error"); return null; }
         
         const metaParts = firstLine[0].split(" - ");
-        if (metaParts.length < 4) { UIManager.showToast("Invalid metadata format.", "error"); return; }
+        if (metaParts.length < 4) { UIManager.showToast("Invalid metadata format.", "error"); return null; }
         
         const hex = metaParts[0].trim();
         const poi = metaParts[1].trim();
@@ -22,7 +21,7 @@ export class UploadManager {
         
         if (type.includes("-")) {
             UIManager.showToast("Invalid data type: Type cannot contain hyphens (-).", "error");
-            return;
+            return null;
         }
         
         let nameParts = metaParts.slice(3);
@@ -49,6 +48,128 @@ export class UploadManager {
             parsedItemNames.push(itemName);
         }
         
+        const isPublic = name.toLowerCase().includes("public");
+        
+        return { hex, poi, type, name, coords, parsedItems, parsedItemNames, isPublic };
+    }
+
+    static parseAndPreviewCSV() {
+        const text = document.getElementById('csvInput').value.trim();
+        if (!text) { UIManager.showToast("Input is empty.", "error"); return; }
+        
+        let data = this.parseCSVData(text);
+        if (!data) return;
+        
+        this.pendingUploadData = data;
+        
+        const mdContainer = document.getElementById('uploadPreviewMetadata');
+        if (mdContainer) {
+            mdContainer.innerHTML = `
+                <div><strong>Category:</strong> ${UIManager.escapeHtml(data.hex)}</div>
+                <div><strong>POI:</strong> ${UIManager.escapeHtml(data.poi)}</div>
+                <div><strong>Type:</strong> <span style="color:var(--warning);">${UIManager.escapeHtml(data.type)}</span></div>
+                <div><strong>Name:</strong> ${UIManager.escapeHtml(data.name)}</div>
+                ${data.coords ? `<div><strong>Coords:</strong> ${UIManager.escapeHtml(data.coords)}</div>` : ''}
+            `;
+        }
+        
+        document.getElementById('uploadInputSection').style.display = 'none';
+        document.getElementById('uploadPreviewSection').style.display = 'flex';
+        
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
+        const facilityBtn = document.getElementById('facilityCommitBtn');
+        if (facilityBtn) {
+            facilityBtn.style.display = hasManagerAccess ? 'block' : 'none';
+        }
+        
+        document.getElementById('uploadPreviewSearch').value = '';
+        this.renderUploadPreview();
+    }
+
+    static filterUploadPreview() {
+        this.renderUploadPreview();
+    }
+
+    static sortUploadPreview(column) {
+        if (this.previewSort.column === column) {
+            this.previewSort.direction = this.previewSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            this.previewSort.column = column;
+            this.previewSort.direction = 'asc';
+        }
+        this.renderUploadPreview();
+    }
+
+    static renderUploadPreview() {
+        if (!this.pendingUploadData) return;
+        
+        let search = document.getElementById('uploadPreviewSearch').value.toLowerCase();
+        let items = this.pendingUploadData.parsedItems.filter(i => i.name.toLowerCase().includes(search));
+        
+        items.sort((a, b) => {
+            let valA, valB;
+            if (this.previewSort.column === 'qty') {
+                valA = parseInt(a.qty) || 0;
+                valB = parseInt(b.qty) || 0;
+            } else {
+                valA = a.name.toLowerCase();
+                valB = b.name.toLowerCase();
+            }
+            if (valA < valB) return this.previewSort.direction === 'asc' ? -1 : 1;
+            if (valA > valB) return this.previewSort.direction === 'asc' ? 1 : -1;
+            return 0;
+        });
+        
+        let nameIcon = document.getElementById('sort-preview-name');
+        let qtyIcon = document.getElementById('sort-preview-qty');
+        if(nameIcon) nameIcon.innerText = this.previewSort.column === 'name' ? (this.previewSort.direction === 'asc' ? '▲' : '▼') : '';
+        if(qtyIcon) qtyIcon.innerText = this.previewSort.column === 'qty' ? (this.previewSort.direction === 'asc' ? '▲' : '▼') : '';
+        
+        let tbody = document.getElementById('uploadPreviewTableBody');
+        if (!tbody) return;
+        
+        if (items.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding:15px; color:#64748b;">No items match the filter.</td></tr>`;
+            return;
+        }
+        
+        let html = '';
+        items.forEach(i => {
+            let iconHtml = State.globalItemSettings[i.name]?.item_icon 
+                ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[i.name].item_icon)}" referrerpolicy="no-referrer" style="width: 16px; height: 16px; object-fit: contain; vertical-align: middle; margin-right: 6px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
+                : '';
+
+            html += `<tr style="border-bottom: 1px solid var(--panel-border);">
+                <td style="padding: 10px; font-weight: 500; color: white; width: 70%; display: flex; align-items: center;">${iconHtml}${UIManager.escapeHtml(i.name)}</td>
+                <td style="padding: 10px; text-align: right; width: 30%; color: var(--accent);">${parseInt(i.qty).toLocaleString()}</td>
+            </tr>`;
+        });
+        tbody.innerHTML = html;
+    }
+
+    static resetUploadModal() {
+        this.pendingUploadData = null;
+        document.getElementById('uploadInputSection').style.display = 'block';
+        document.getElementById('uploadPreviewSection').style.display = 'none';
+    }
+
+    static async processUpload(isFacilityBtn = false) {
+        const text = document.getElementById('csvInput').value.trim();
+        if (!text) { UIManager.showToast("Input is empty.", "error"); return; }
+        
+        let data = this.parseCSVData(text);
+        if (!data) return;
+        
+        this.pendingUploadData = data;
+        await this.commitUpload(isFacilityBtn);
+    }
+
+    static async commitUpload(isFacilityBtn = false) {
+        if (!this.pendingUploadData) { UIManager.showToast("No data to upload.", "error"); return; }
+        
+        let { hex, poi, type, name, coords, parsedItems, parsedItemNames, isPublic } = this.pendingUploadData;
+        const isFacility = isFacilityBtn;
+
         let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
 
         if (!State.globalTemplates[type]) {
@@ -68,13 +189,10 @@ export class UploadManager {
                         UIManager.showToast(`Validation Failed: '${item}' is not a valid item for a '${type}' stockpile.`, "error");
                         return;
                     }
-                    // For standard users, we just let it go to pending for review
                 }
             }
         }
         
-        const isPublic = name.toLowerCase().includes("public");
-        const uploaderName = State.globalUser?.name || 'User';
         let existingSp = State.globalStockpiles.find(s => s.hex === hex && s.poi === poi && s.type === type && s.name === name && !!s.is_facility === isFacility);
         
         let scode = null;
@@ -87,7 +205,7 @@ export class UploadManager {
                     scode = await UIManager.customPrompt("This is a private/regiment stockpile. Please enter a 6-digit access code:", "");
                     if (scode === null) {
                         UIManager.showToast("Upload cancelled.", "info");
-                        return; // user cancelled
+                        return;
                     }
                     if (/^\d{6}$/.test(scode)) {
                         validCode = true;
@@ -115,8 +233,7 @@ export class UploadManager {
                 inventory: newInv,
                 coords: coords || existingSp.coords,
                 last_modified: new Date().toISOString(),
-                uploaded_by: uploaderName,
-                uploader_avatar: State.globalUser?.avatar_url || ''
+                updated_by: State.globalUser?.discord_id || null
             }).eq('id', existingSp.id);
 
             if (error) {
@@ -125,14 +242,15 @@ export class UploadManager {
                 UIManager.showToast(`Stockpile updated successfully!`, "success");
                 document.getElementById('uploadModal').style.display = 'none';
                 document.getElementById('csvInput').value = '';
+                this.pendingUploadData = null;
                 DatabaseManager.fetchDatabase();
             }
         } else {
             const newSp = {
                 hex: hex, poi: poi, type: type, name: name, coords: coords,
                 is_facility: isFacility, scode: scode, inventory: parsedItems,
-                uploaded_by: uploaderName,
-                uploader_avatar: State.globalUser?.avatar_url || ''
+                uploader: State.globalUser?.discord_id || null,
+                updated_by: State.globalUser?.discord_id || null
             };
             
             if (hasManagerAccess) {
@@ -144,26 +262,30 @@ export class UploadManager {
                     UIManager.showToast(`Created new ${isFacility ? 'facility' : 'stockpile'}: ${name}`, "success");
                     document.getElementById('uploadModal').style.display = 'none';
                     document.getElementById('csvInput').value = '';
+                    this.pendingUploadData = null;
                     DatabaseManager.fetchDatabase(); 
                 }
             } else {
-                // Check if they already have 2 or more pending
+                let pendingSp = { ...newSp };
+                delete pendingSp.updated_by;
+
                 if (State.globalUser && State.globalUser.discord_id) {
                     const { data: existingPending, error: countErr } = await supabaseClient
                         .from('pending_stockpiles')
                         .select('*')
-                        .eq('uploader_id', State.globalUser.discord_id);
+                        .eq('uploader', State.globalUser.discord_id);
                         
                     if (existingPending) {
                         let match = existingPending.find(s => s.name === name && s.hex === hex && s.poi === poi);
                         if (match) {
-                            newSp.uploader_id = State.globalUser.discord_id;
-                            const { error: updErr } = await supabaseClient.from('pending_stockpiles').update(newSp).eq('id', match.id);
+                            pendingSp.uploader = State.globalUser.discord_id;
+                            const { error: updErr } = await supabaseClient.from('pending_stockpiles').update(pendingSp).eq('id', match.id);
                             if (updErr) UIManager.showToast("Failed to update pending stockpile: " + updErr.message, "error");
                             else {
                                 UIManager.showToast(`Updated pending stockpile ${name}!`, "success");
                                 document.getElementById('uploadModal').style.display = 'none';
                                 document.getElementById('csvInput').value = '';
+                                this.pendingUploadData = null;
                             }
                             return;
                         }
@@ -175,14 +297,15 @@ export class UploadManager {
                     }
                 }
 
-                newSp.uploader_id = State.globalUser?.discord_id;
-                const { error } = await supabaseClient.from('pending_stockpiles').insert(newSp);
+                pendingSp.uploader = State.globalUser?.discord_id || null;
+                const { error } = await supabaseClient.from('pending_stockpiles').insert(pendingSp);
                 
                 if (error) UIManager.showToast("Failed to submit to pending queue: " + error.message, "error");
                 else {
-                    UIManager.showToast(`Submitted ${name} for manager approval!`, "success");
+                    UIManager.showToast("Your upload has been submitted for manager approval.", "success");
                     document.getElementById('uploadModal').style.display = 'none';
                     document.getElementById('csvInput').value = '';
+                    this.pendingUploadData = null;
                 }
             }
         }

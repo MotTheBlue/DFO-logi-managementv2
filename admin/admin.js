@@ -8,6 +8,10 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_
 });
 const DISCORD_CLIENT_ID = '1506417402211205151';
 
+let stockpilesData = [];
+let templatesData = [];
+let itemsConfigData = [];
+let globalUsersMap = {};
 let globalUser = null;
 let whitelistData = [];
 
@@ -350,17 +354,23 @@ async function saveDiscordConfig() {
 
 // Stockpiles Logic
 async function fetchStockpiles() {
+    const { data: usersData } = await supabaseClient.from('users').select('discord_id, name, avatar_url');
+    globalUsersMap = {};
+    if (usersData) {
+        usersData.forEach(u => globalUsersMap[u.discord_id] = u);
+    }
+
     const { data, error } = await supabaseClient.from('stockpiles').select('*').order('name', { ascending: true });
     if (error) { showToast("Error fetching stockpiles: " + error.message, "error"); return; }
     stockpilesData = data || [];
-    renderStockpilesTable(stockpilesData);
+    renderStockpilesTable(stockpilesData, globalUsersMap);
 }
 
-function renderStockpilesTable(data) {
+function renderStockpilesTable(data, uMap = {}) {
     const tbody = document.getElementById('stockpilesTableBody');
     tbody.innerHTML = '';
     if (data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 30px; color: var(--text-secondary);">No stockpiles found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-secondary);">No stockpiles found.</td></tr>';
         return;
     }
 
@@ -374,11 +384,23 @@ function renderStockpilesTable(data) {
         let scodeBadge = sp.scode ? `<span class="badge badge-elevated">${escapedScode}</span>` : `<span class="badge badge-basic">Public</span>`;
         let displayNameHtml = sp.display_name && sp.display_name !== sp.name ? `<br><small style="color:var(--text-secondary)">Display: ${escapedDisplayName}</small>` : '';
         
+        let uploaderStr = "Unknown";
+        if (sp.uploader) {
+            let u = uMap[sp.uploader];
+            if (u) {
+                let av = u.avatar_url ? `<img src="${escapeHtml(u.avatar_url)}" style="width:16px; height:16px; border-radius:50%; margin-right:4px; vertical-align:middle;">` : '';
+                uploaderStr = `<div style="display:flex; align-items:center;">${av}<span>${escapeHtml(u.name)}</span></div>`;
+            } else {
+                uploaderStr = escapeHtml(sp.uploader);
+            }
+        }
+        
         let row = `<tr>
             <td style="font-weight: 500;">${escapedName} ${displayNameHtml}</td>
             <td>${escapedHex}</td>
             <td>${escapedType}</td>
             <td>${scodeBadge}</td>
+            <td>${uploaderStr}</td>
             <td style="text-align: right;">
                 <button class="btn btn-secondary" style="padding: 6px 12px; margin-right: 5px;" onclick="actionEditStockpileDisplayName('${sp.id}', '${escapedDisplayName}')" title="Edit Display Name">✏️ D.Name</button>
                 <button class="btn btn-secondary" style="padding: 6px 12px; margin-right: 5px;" onclick="actionEditStockpileActualName('${sp.id}', '${escapedName}')" title="Edit Actual Name">✏️ Name</button>
@@ -397,7 +419,7 @@ function filterStockpiles() {
         s.hex.toLowerCase().includes(search) ||
         s.type.toLowerCase().includes(search)
     );
-    renderStockpilesTable(filtered);
+    renderStockpilesTable(filtered, globalUsersMap);
 }
 
 async function actionEditStockpileDisplayName(id, currentName) {

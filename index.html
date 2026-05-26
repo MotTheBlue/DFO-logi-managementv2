@@ -36,7 +36,33 @@
                 <div id="clockSYD">SYD: --:--</div>
             </div>
         </div>
-        <div id="authControls">
+        <div id="authControls" style="display: flex; align-items: center; gap: 10px;">
+            <div id="uploadWrapper" style="display: none; align-items: center; gap: 6px; position: relative;">
+                <button class="btn-icon" id="uploadTutorialBtn" onclick="toggleTutorial('uploadTutorial')" title="Toggle Upload Info" style="height: 38px; width: 38px; display: flex; align-items: center; justify-content: center; padding: 0;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 16v-4" />
+                        <path d="M12 8h.01" />
+                    </svg>
+                </button>
+                <button class="btn btn-secondary upload-btn" id="unifiedUploadBtn" onclick="openUploadModal(false)" style="display: flex; align-items: center; gap: 6px;" title="Upload CSV">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                    Upload CSV
+                </button>
+                <div id="uploadTutorial" class="card" style="display: none; position: absolute; top: calc(100% + 12px); left: 0; z-index: 1000; width: 280px; margin: 0; background: rgba(24, 26, 28, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--panel-border); box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6); padding: 15px; border-radius: 8px;">
+                    <h3 style="color: var(--accent); margin-top: 0; font-size: 15px; margin-bottom: 8px;">CSV Upload Process</h3>
+                    <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0 0 8px 0;">
+                        Quickly update stockpile counts directly from Foxhole:
+                    </p>
+                    <ol style="font-size: 12px; color: var(--text-secondary); line-height: 1.5; padding-left: 18px; margin: 0;">
+                        <li style="margin-bottom: 6px;">Open stockpile in-game and use <kbd style="background:#333; padding:2px 4px; border-radius:3px;">Ctrl+C</kbd> to copy stock data.</li>
+                        <li style="margin-bottom: 6px;">Click <strong>Upload CSV</strong> in the header here.</li>
+                        <li style="margin-bottom: 6px;">The system automatically processes the copied data and presents a local preview.</li>
+                        <li>Verify and select either <strong>Upload as Regular</strong> or <strong>Upload as Facility</strong> to commit.</li>
+                    </ol>
+                </div>
+            </div>
             <button id="loginBtn" class="btn btn-discord" onclick="signInWithDiscord()">
                 <svg width="20" height="20" viewBox="0 0 127.14 96.36" fill="currentColor">
                     <path
@@ -69,14 +95,8 @@
             <h1 style="margin: 0; color: var(--accent);">Manager Dashboard</h1>
             <button class="btn btn-secondary" onclick="openApprovals()"
                 style="background: #222; color: var(--warning); border-color: var(--warning); display: flex; align-items: center; gap: 6px;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="16" y1="13" x2="8" y2="13"></line>
-                    <line x1="16" y1="17" x2="8" y2="17"></line>
-                    <polyline points="10 9 9 9 8 9"></polyline>
-                </svg> Pending Approvals
+                <i data-lucide="file-clock" style="width:16px; height:16px;"></i> Pending Approvals
+                <span id="pendingApprovalsDot" class="indicator-dot" style="display:none;"></span>
             </button>
         </div>
     </div>
@@ -104,19 +124,8 @@
                     </button>
                 </div>
                 <div style="display: flex; gap: 10px;">
-                    <button class="btn btn-primary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; gap: 6px;">
+                    <button class="btn btn-secondary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;" title="Refresh">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                        Refresh
-                    </button>
-                    <button class="btn btn-secondary upload-btn" id="stockpileUploadBtn"
-                        onclick="openUploadModal(false)" style="display: flex; align-items: center; gap: 6px;">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                            <polyline points="17 8 12 3 7 8" />
-                            <line x1="12" x2="12" y1="3" y2="15" />
-                        </svg>
-                        Upload CSV
                     </button>
                 </div>
             </div>
@@ -127,30 +136,35 @@
                 <input type="text" id="searchItem" placeholder="Filter by Item Content..." disabled>
             </div>
 
-            <table>
-                <thead>
-                    <tr>
-                        <th onclick="DashboardManager.actionSort('tableBody', 'hex')" style="cursor:pointer;">Category
-                            <span id="sort-tableBody-hex" class="sort-icon"></span>
-                        </th>
-                        <th onclick="DashboardManager.actionSort('tableBody', 'poi')" style="cursor:pointer;">POI <span
-                                id="sort-tableBody-poi" class="sort-icon"></span></th>
-                        <th onclick="DashboardManager.actionSort('tableBody', 'type')" style="cursor:pointer;">Type
-                            <span id="sort-tableBody-type" class="sort-icon"></span>
-                        </th>
-                        <th onclick="DashboardManager.actionSort('tableBody', 'name')" style="cursor:pointer;">Name
-                            <span id="sort-tableBody-name" class="sort-icon"></span>
-                        </th>
-                        <th onclick="DashboardManager.actionSort('tableBody', 'uploader')" style="cursor:pointer;">
-                            Uploader
-                            <span id="sort-tableBody-uploader" class="sort-icon"></span>
-                        </th>
-                        <th onclick="DashboardManager.actionSort('tableBody', 'date')" style="cursor:pointer;">Last
-                            Modified
-                            <span id="sort-tableBody-date" class="sort-icon"></span>
-                        </th>
-                    </tr>
-                </thead>
+            <div style="border: 1px solid var(--panel-border); border-bottom: none; border-radius: 4px 4px 0 0; background: #1a1a1a;">
+                <table style="margin: 0; border: none; table-layout: fixed;">
+                    <thead>
+                        <tr>
+                            <th onclick="DashboardManager.actionSort('tableBody', 'hex')" style="cursor:pointer; width: 16%;">Category
+                                <span id="sort-tableBody-hex" class="sort-icon"></span>
+                            </th>
+                            <th onclick="DashboardManager.actionSort('tableBody', 'poi')" style="cursor:pointer; width: 16%;">POI <span
+                                    id="sort-tableBody-poi" class="sort-icon"></span></th>
+                            <th onclick="DashboardManager.actionSort('tableBody', 'type')" style="cursor:pointer; width: 16%;">Type
+                                <span id="sort-tableBody-type" class="sort-icon"></span>
+                            </th>
+                            <th onclick="DashboardManager.actionSort('tableBody', 'name')" style="cursor:pointer; width: 20%;">Name
+                                <span id="sort-tableBody-name" class="sort-icon"></span>
+                            </th>
+                            <th onclick="DashboardManager.actionSort('tableBody', 'uploader')" style="cursor:pointer; width: 16%;">
+                                Updated By
+                                <span id="sort-tableBody-uploader" class="sort-icon"></span>
+                            </th>
+                            <th onclick="DashboardManager.actionSort('tableBody', 'date')" style="cursor:pointer; width: 16%;">Last
+                                Modified
+                                <span id="sort-tableBody-date" class="sort-icon"></span>
+                            </th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+            <div style="max-height: 600px; overflow-y: auto; border: 1px solid var(--panel-border); border-top: none; border-radius: 0 0 4px 4px;">
+                <table style="margin: 0; border: none; table-layout: fixed;">
                 <tbody id="tableBody">
                     <tr>
                         <td colspan="6" style="text-align: center; color: #64748b; padding: 30px;">
@@ -165,15 +179,12 @@
                         </td>
                     </tr>
                 </tbody>
-            </table>
+                </table>
+            </div>
         </div>
         <div id="stockpileTutorial" class="card"
             style="display: none; width: 300px; min-width: 300px; flex-shrink: 0; border: 1px solid var(--panel-border); margin-top: 0; background: #222;">
             <h3 style="margin-top: 0; display: flex; align-items: center; gap: 8px;">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
                 Stockpile Database Info
             </h3>
             <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
@@ -214,19 +225,8 @@
                     </button>
                 </div>
                 <div style="display: flex; gap: 10px;">
-                    <button class="btn btn-primary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; gap: 6px;">
+                    <button class="btn btn-secondary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;" title="Refresh">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                        Refresh
-                    </button>
-                    <button class="btn btn-secondary upload-btn" id="facilityUploadBtn"
-                        style="display:none; align-items: center; gap: 6px;" onclick="openUploadModal(true)">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                            <polyline points="17 8 12 3 7 8" />
-                            <line x1="12" x2="12" y1="3" y2="15" />
-                        </svg>
-                        Upload Facility CSV
                     </button>
                 </div>
             </div>
@@ -237,45 +237,47 @@
                 <input type="text" id="searchFacilityItem" placeholder="Filter by Item Content...">
             </div>
 
-            <table>
-                <thead>
-                    <tr>
-                        <th onclick="DashboardManager.actionSort('facilityTableBody', 'hex')" style="cursor:pointer;">
-                            Category
-                            <span id="sort-facilityTableBody-hex" class="sort-icon"></span>
-                        </th>
-                        <th onclick="DashboardManager.actionSort('facilityTableBody', 'poi')" style="cursor:pointer;">
-                            POI
-                            <span id="sort-facilityTableBody-poi" class="sort-icon"></span>
-                        </th>
-                        <th onclick="DashboardManager.actionSort('facilityTableBody', 'type')" style="cursor:pointer;">
-                            Type
-                            <span id="sort-facilityTableBody-type" class="sort-icon"></span>
-                        </th>
-                        <th onclick="DashboardManager.actionSort('facilityTableBody', 'name')" style="cursor:pointer;">
-                            Name
-                            <span id="sort-facilityTableBody-name" class="sort-icon"></span>
-                        </th>
-                        <th onclick="DashboardManager.actionSort('facilityTableBody', 'uploader')"
-                            style="cursor:pointer;">
-                            Uploader <span id="sort-facilityTableBody-uploader" class="sort-icon"></span></th>
-                        <th onclick="DashboardManager.actionSort('facilityTableBody', 'date')" style="cursor:pointer;">
-                            Last
-                            Modified <span id="sort-facilityTableBody-date" class="sort-icon"></span></th>
-                    </tr>
-                </thead>
+            <div style="border: 1px solid var(--panel-border); border-bottom: none; border-radius: 4px 4px 0 0; background: #1a1a1a;">
+                <table style="margin: 0; border: none; table-layout: fixed;">
+                    <thead>
+                        <tr>
+                            <th onclick="DashboardManager.actionSort('facilityTableBody', 'hex')" style="cursor:pointer; width: 16%;">
+                                Category
+                                <span id="sort-facilityTableBody-hex" class="sort-icon"></span>
+                            </th>
+                            <th onclick="DashboardManager.actionSort('facilityTableBody', 'poi')" style="cursor:pointer; width: 16%;">
+                                POI
+                                <span id="sort-facilityTableBody-poi" class="sort-icon"></span>
+                            </th>
+                            <th onclick="DashboardManager.actionSort('facilityTableBody', 'type')" style="cursor:pointer; width: 16%;">
+                                Type
+                                <span id="sort-facilityTableBody-type" class="sort-icon"></span>
+                            </th>
+                            <th onclick="DashboardManager.actionSort('facilityTableBody', 'name')" style="cursor:pointer; width: 20%;">
+                                Name
+                                <span id="sort-facilityTableBody-name" class="sort-icon"></span>
+                            </th>
+                            <th onclick="DashboardManager.actionSort('facilityTableBody', 'uploader')"
+                                style="cursor:pointer; width: 16%;">
+                                Updated By <span id="sort-facilityTableBody-uploader" class="sort-icon"></span></th>
+                            <th onclick="DashboardManager.actionSort('facilityTableBody', 'date')" style="cursor:pointer; width: 16%;">
+                                Last
+                                Modified <span id="sort-facilityTableBody-date" class="sort-icon"></span></th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+            <div style="max-height: 600px; overflow-y: auto; border: 1px solid var(--panel-border); border-top: none; border-radius: 0 0 4px 4px;">
+                <table style="margin: 0; border: none; table-layout: fixed;">
                 <tbody id="facilityTableBody">
                 </tbody>
-            </table>
+                </table>
+            </div>
             </table>
         </div>
         <div id="facilityTutorial" class="card"
             style="display: none; width: 300px; min-width: 300px; flex-shrink: 0; border: 1px solid var(--panel-border); margin-top: 0; background: #112211;">
             <h3 style="color: var(--success); margin-top: 0; display: flex; align-items: center; gap: 8px;">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
                 Facility Database Info
             </h3>
             <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
@@ -295,7 +297,7 @@
         <div class="card" style="flex: 1; border: 1px solid var(--panel-border); margin-top: 0;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <div style="display: flex; align-items: center; gap: 15px;">
-                    <h2 style="color: var(--accent); margin: 0;">Regiment Stockpile</h2>
+                    <h2 style="color: #3b82f6; margin: 0;">Regiment Stockpile</h2>
                     <button class="btn-icon" onclick="toggleTutorial('regimentTutorial')" title="Toggle Info">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -307,9 +309,8 @@
                 </div>
                 <div style="display: flex; gap: 15px; align-items: center;">
                     <span style="font-size: 13px; color: var(--text-secondary);">Aggregated totals across all known stockpiles and facilities</span>
-                    <button class="btn btn-primary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; gap: 6px;">
+                    <button class="btn btn-secondary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;" title="Refresh">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                        Refresh
                     </button>
                 </div>
             </div>
@@ -343,10 +344,9 @@
                 </label>
             </div>
 
-            <div
-                style="max-height: 500px; overflow-y: auto; border: 1px solid var(--panel-border); border-radius: 4px;">
-                <table style="margin: 0; border: none;">
-                    <thead style="position: sticky; top: 0; z-index: 10;">
+            <div style="border: 1px solid var(--panel-border); border-bottom: none; border-radius: 4px 4px 0 0; background: #1a1a1a;">
+                <table style="margin: 0; border: none; table-layout: fixed;">
+                    <thead>
                         <tr>
                             <th onclick="GlobalInventoryManager.actionSort('name')" style="cursor:pointer; width: 45%;">
                                 Item Name <span id="sort-global-name" class="sort-icon"></span></th>
@@ -355,6 +355,10 @@
                             <th style="width: 20%; text-align: right;">Actions</th>
                         </tr>
                     </thead>
+                </table>
+            </div>
+            <div style="max-height: 500px; overflow-y: auto; border: 1px solid var(--panel-border); border-top: none; border-radius: 0 0 4px 4px;">
+                <table style="margin: 0; border: none; table-layout: fixed;">
                     <tbody id="globalInventoryBody">
                     </tbody>
                 </table>
@@ -363,10 +367,6 @@
         <div id="regimentTutorial" class="card"
             style="display: none; width: 300px; min-width: 300px; flex-shrink: 0; border: 1px solid var(--panel-border); margin-top: 0; background: #111122;">
             <h3 style="color: var(--accent); margin-top: 0; display: flex; align-items: center; gap: 8px;">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
                 Regiment Stockpile Info
             </h3>
             <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
@@ -374,29 +374,11 @@
             </p>
             <ul
                 style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; padding-left: 20px; margin-top: 0;">
-                <li><strong>Pin (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                            style="vertical-align: middle;">
-                            <line x1="12" x2="12" y1="17" y2="22" />
-                            <path
-                                d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 11.2V6a3 3 0 0 0-6 0v5.2a2 2 0 0 1-1.11 1.35l-1.78.9A2 2 0 0 0 5 15.24Z" />
-                        </svg>):</strong> Adds the item to your quick-access pinned list. This option is used to
+                <li><strong>Pin:</strong> Adds the item to your quick-access pinned list. This option is used to
                     track items without target or priority set.</li>
-                <li><strong>Target (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                            style="vertical-align: middle;">
-                            <circle cx="12" cy="12" r="10" />
-                            <circle cx="12" cy="12" r="6" />
-                            <circle cx="12" cy="12" r="2" />
-                        </svg>):</strong> Set a goal amount for this item. Progress will be tracked across all
+                <li><strong>Target:</strong> Set a goal amount for this item. Progress will be tracked across all
                     stockpiles.</li>
-                <li><strong>Priority (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                            style="vertical-align: middle;">
-                            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-                            <line x1="12" x2="12" y1="9" y2="13" />
-                            <line x1="12" x2="12.01" y1="17" y2="17" />
-                        </svg>):</strong> Assign a manual priority level from 1 (Highest) to 5 (Lowest).</li>
+                <li><strong>Priority:</strong> Assign a manual priority level from 1 (Highest) to 5 (Lowest).</li>
                 <li><strong>Dynamic Priority:</strong> Automatically decreases priority as you get closer to the target
                     amount.</li>
                 <li><strong>Note:</strong> Targets and items with priority are automatically pinned</li>
@@ -408,7 +390,7 @@
         <div class="card" style="flex: 1; border: 1px solid var(--panel-border); margin-top: 0;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <div style="display: flex; align-items: center; gap: 15px;">
-                    <h2 style="color: var(--warning); margin: 0;">Item Crate Settings</h2>
+                    <h2 style="color: var(--warning); margin: 0;">Item Settings</h2>
                     <button class="btn-icon" onclick="toggleTutorial('crateTutorial')" title="Toggle Info">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -420,25 +402,31 @@
                 </div>
                 <div style="display: flex; gap: 15px; align-items: center;">
                     <span style="font-size: 13px; color: var(--text-secondary);">Define crate counts for items to be used in calculations</span>
-                    <button class="btn btn-primary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; gap: 6px;">
+                    <button class="btn btn-secondary" onclick="DatabaseManager.fetchDatabase()" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;" title="Refresh">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                        Refresh
                     </button>
                 </div>
             </div>
-            <div class="filters">
+            <div class="filters" style="display:flex; align-items:center; gap:10px;">
                 <input type="text" id="searchCrateItem" placeholder="Filter by Item Name..."
-                    oninput="GlobalInventoryManager.renderCrateSettings()">
+                    oninput="GlobalInventoryManager.renderCrateSettings()" style="flex:1;">
+                <label style="display:flex; align-items:center; gap:5px; color:var(--text-primary); font-size:13px; cursor:pointer;">
+                    <input type="checkbox" id="filterShowOnlyCrates" onchange="GlobalInventoryManager.renderCrateSettings()"> Show only crates
+                </label>
             </div>
-            <div
-                style="max-height: 400px; overflow-y: auto; border: 1px solid var(--panel-border); border-radius: 4px;">
-                <table style="margin: 0; border: none;">
-                    <thead style="position: sticky; top: 0; z-index: 10;">
+            <div style="border: 1px solid var(--panel-border); border-bottom: none; border-radius: 4px 4px 0 0; background: #222;">
+                <table style="margin: 0; border: none; table-layout: fixed;">
+                    <thead>
                         <tr>
-                            <th style="width: 70%;">Item Name</th>
-                            <th style="width: 30%; text-align: right;">Crate Amount</th>
+                            <th onclick="GlobalInventoryManager.actionSortCrate('name')" style="width: 50%; cursor: pointer; padding: 10px; text-align: left;">Item Name <span id="crateSortIconName">▲</span></th>
+                            <th style="width: 25%; text-align: center; padding: 10px;">Icon URL</th>
+                            <th onclick="GlobalInventoryManager.actionSortCrate('crate')" style="width: 25%; text-align: right; cursor: pointer; padding: 10px;">Crate Amount <span id="crateSortIconCrate"></span></th>
                         </tr>
                     </thead>
+                </table>
+            </div>
+            <div style="max-height: 400px; overflow-y: auto; border: 1px solid var(--panel-border); border-top: none; border-radius: 0 0 4px 4px;">
+                <table style="margin: 0; border: none; table-layout: fixed;">
                     <tbody id="crateSettingsBody">
                     </tbody>
                 </table>
@@ -447,22 +435,17 @@
         <div id="crateTutorial" class="card"
             style="display: none; width: 300px; min-width: 300px; flex-shrink: 0; border: 1px solid var(--panel-border); margin-top: 0; background: #222211;">
             <h3 style="color: var(--warning); margin-top: 0; display: flex; align-items: center; gap: 8px;">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
-                Crate Settings Info
+                Item Settings Info
             </h3>
             <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
-                Define how many individual items are packed inside a single crate for any given item.
+                Configure global settings for items, including custom icons and crate packaging multipliers.
             </p>
             <ul
                 style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; padding-left: 20px; margin-top: 0;">
-                <li>The system will automatically multiply crates by this amount when calculating total item counts.
-                </li>
-                <li>E.g., If "8mm" has a crate amount of 40, and someone uploads a stockpile with 2 "8mm" crates, the
-                    system records 80 individual 8mm.</li>
-                <li>Press <strong>Save</strong> to instantly update the multipliers across all stockpiles.</li>
+                <li><strong>Icon URL:</strong> Paste a direct image URL (e.g. from the wiki) to display an icon next to this item name throughout the application.</li>
+                <li><strong>Crate Amount:</strong> Define how many individual items are packed inside a single crate. The system will automatically multiply crate counts by this number.</li>
+                <li>E.g., If "8mm" has a crate amount of 40, and someone uploads a stockpile with 2 "8mm" crates, the system records 80 individual 8mm.</li>
+                <li>Press <strong>Save</strong> next to any row to apply your updates instantly.</li>
             </ul>
         </div>
     </div>
@@ -550,7 +533,8 @@
                 </div>
                 <span class="close" onclick="document.getElementById('invModal').style.display='none'">&times;</span>
             </div>
-            <div id="modalBody" class="modal-body-scroll"></div>
+            <div id="modalSortHeaders"></div>
+            <div id="modalBody" class="modal-body-scroll" style="margin-top: 0;"></div>
 
             <div id="massTargetBtnContainer"
                 style="margin-top: 20px; display: flex; gap: 10px; justify-content: center;">
@@ -600,23 +584,55 @@
                 </h3>
                 <span class="close" onclick="document.getElementById('uploadModal').style.display='none'">&times;</span>
             </div>
-            <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Paste your raw game data
-                exported from the game into the field below to automatically update or create a new entry in the
-                database.</p>
+            <div id="uploadInputSection">
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Paste your raw game data
+                    exported from the game into the field below.</p>
 
-            <textarea id="csvInput" rows="10"
-                style="width:100%; box-sizing:border-box; padding:15px; font-family:'Courier New', monospace; font-size:13px; margin-bottom:20px; border:1px solid var(--panel-border); border-radius:2px; background:#111; color:white; resize:vertical; outline:none;"
-                placeholder="Paste data here..." onfocus="this.style.borderColor='var(--accent)'"
-                onblur="this.style.borderColor='var(--panel-border)'"></textarea>
+                <textarea id="csvInput" rows="10"
+                    style="width:100%; box-sizing:border-box; padding:15px; font-family:'Courier New', monospace; font-size:13px; margin-bottom:20px; border:1px solid var(--panel-border); border-radius:2px; background:#111; color:white; resize:vertical; outline:none;"
+                    placeholder="Paste data here..." onfocus="this.style.borderColor='var(--accent)'"
+                    onblur="this.style.borderColor='var(--panel-border)'"></textarea>
 
-            <div style="display:flex; justify-content:flex-end; gap:10px;">
-                <button class="btn btn-secondary"
-                    onclick="document.getElementById('uploadModal').style.display='none'">Cancel</button>
-                <button id="regularUploadSubmit" class="btn btn-primary" onclick="processUpload(false)">Upload
-                    Data</button>
-                <button id="facilityUploadSubmit" class="btn"
-                    style="background-color: var(--success); color: white; display: none;"
-                    onclick="processUpload(true)">Upload Facility Data</button>
+                <div id="uploadLegacyButtons" style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button class="btn btn-secondary" onclick="document.getElementById('uploadModal').style.display='none'">Cancel</button>
+                    <button id="regularUploadSubmit" class="btn btn-primary" onclick="UploadManager.processUpload(false)">Upload Data</button>
+                    <button id="facilityUploadSubmit" class="btn" style="background:#111; color:var(--success); border-color:var(--success); display:none;" onclick="UploadManager.processUpload(true)">Upload as Facility Stockpile</button>
+                </div>
+            </div>
+
+            <div id="uploadPreviewSection" style="display:none; flex-direction:column;">
+                <div id="uploadPreviewMetadata" style="display:flex; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); background: #111; padding: 10px; border: 1px solid var(--panel-border); border-radius: 2px;">
+                    <!-- Populated dynamically -->
+                </div>
+                <input type="text" id="uploadPreviewSearch" placeholder="Filter items..."
+                    style="width:100%; padding:10px; border:1px solid var(--panel-border); border-radius:2px; box-sizing:border-box; background:#111; color:white; margin-bottom: 15px;"
+                    oninput="UploadManager.filterUploadPreview()">
+                
+                <div style="border: 1px solid var(--panel-border); border-bottom: none; border-radius: 4px 4px 0 0; background: #1a1a1a;">
+                    <table style="margin: 0; border: none; table-layout: fixed;">
+                        <thead>
+                            <tr>
+                                <th onclick="UploadManager.sortUploadPreview('name')" style="cursor:pointer; width: 70%;">Item Name <span id="sort-preview-name" class="sort-icon"></span></th>
+                                <th onclick="UploadManager.sortUploadPreview('qty')" style="cursor:pointer; width: 30%; text-align: right;">Quantity <span id="sort-preview-qty" class="sort-icon"></span></th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+                <div style="max-height: 400px; overflow-y: auto; border: 1px solid var(--panel-border); border-top: none; border-radius: 0 0 4px 4px; margin-bottom: 20px;">
+                    <table style="margin: 0; border: none; table-layout: fixed;">
+                        <tbody id="uploadPreviewTableBody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; gap:10px;">
+                    <button class="btn btn-secondary" onclick="document.getElementById('uploadModal').style.display='none'; UploadManager.resetUploadModal()">Cancel</button>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn btn-primary" onclick="UploadManager.commitUpload(false)">Upload as Regular</button>
+                        <button id="facilityCommitBtn" class="btn" style="background:#111; color:var(--success); border-color:var(--success); display:none;" onclick="UploadManager.commitUpload(true)">Upload as Facility</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -702,6 +718,18 @@
                 </label>
             </div>
 
+            <div class="setting-row" style="margin-top: 15px;">
+                <div style="flex:1; padding-right:15px;">
+                    <div style="font-weight: 600; color: white;">Enable Legacy CSV Upload</div>
+                    <div style="font-size: 13px; color: #64748b; margin-top: 4px;">Use the old, simplified upload menu without the preview step.</div>
+                </div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="settingLegacyCsv"
+                        onchange="toggleSetting('legacy_csv_upload', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
         </div>
     </div>
 
@@ -709,7 +737,7 @@
         <div class="modal-content" style="max-width: 900px; border-top: 4px solid var(--warning);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                 <h3 style="margin:0; display:flex; align-items:center; gap:8px;">
-                    📋 Pending Approvals
+                    📋 Pending Approvals <span id="pendingApprovalsModalDot" class="indicator-dot" style="display:none;"></span>
                 </h3>
                 <span class="close"
                     onclick="document.getElementById('approvalsModal').style.display='none'">&times;</span>
@@ -750,6 +778,10 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script type="module" src="scripts/main.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        lucide.createIcons();
+    </script>
 </body>
 
 </html>

@@ -78,19 +78,78 @@ window.actionDeleteStockpileFromModal = (e) => StockpileManager.actionDeleteStoc
 window.inlineEditTarget = (btn, id, itemName, target) => InventoryManager.inlineEditTarget(btn, id, itemName, target);
 window.toggleGoalsHex = (id) => DashboardManager.toggleGoalsHex(id);
 window.GlobalInventoryManager = GlobalInventoryManager;
+window.InventoryManager = InventoryManager;
 window.toggleMarkMissingItem = (btn, itemName) => InventoryManager.toggleMarkMissingItem(btn, itemName);
 window.signOut = () => AuthManager.signOut();
+window.UploadManager = UploadManager;
 
-window.openUploadModal = (isFacility) => {
-    document.getElementById('uploadModal').style.display = 'flex';
-    if (isFacility) {
-        document.getElementById('modalUploadTitleText').innerText = "Upload Facility CSV";
-        document.getElementById('regularUploadSubmit').style.display = 'none';
-        document.getElementById('facilityUploadSubmit').style.display = 'block';
-    } else {
-        document.getElementById('modalUploadTitleText').innerText = "Upload Stockpile CSV";
+window.openUploadModal = async () => {
+    let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
+    const legacyMode = Settings.get('legacy_csv_upload');
+
+    if (legacyMode) {
+        document.getElementById('uploadModal').style.display = 'flex';
+        document.getElementById('modalUploadTitleText').innerText = "Upload CSV";
+        
+        let inputSec = document.getElementById('uploadInputSection');
+        if (inputSec) inputSec.style.display = 'block';
+        let prevSec = document.getElementById('uploadPreviewSection');
+        if (prevSec) prevSec.style.display = 'none';
+        let csvInput = document.getElementById('csvInput');
+        if (csvInput) csvInput.value = '';
+
+        document.getElementById('uploadLegacyButtons').style.display = 'flex';
+        document.getElementById('uploadPreviewButtons').style.display = 'none';
+        
         document.getElementById('regularUploadSubmit').style.display = 'block';
-        document.getElementById('facilityUploadSubmit').style.display = 'none';
+        const facilityBtn = document.getElementById('facilityUploadSubmit');
+        if (facilityBtn) {
+            facilityBtn.style.display = hasManagerAccess ? 'block' : 'none';
+        }
+    } else {
+        try {
+            const text = await navigator.clipboard.readText();
+            if (!text || text.trim() === "") {
+                UIManager.showToast("Clipboard is empty or could not be read.", "error");
+                return;
+            }
+            
+            let data = UploadManager.parseCSVData(text.trim());
+            if (!data) return; // Toast is shown in parseCSVData if invalid
+
+            UploadManager.pendingUploadData = data;
+            
+            document.getElementById('uploadModal').style.display = 'flex';
+            document.getElementById('modalUploadTitleText').innerText = "Upload Preview";
+            
+            let inputSec = document.getElementById('uploadInputSection');
+            if (inputSec) inputSec.style.display = 'none';
+            let prevSec = document.getElementById('uploadPreviewSection');
+            if (prevSec) prevSec.style.display = 'flex';
+            
+            const facilityBtn = document.getElementById('facilityCommitBtn');
+            if (facilityBtn) {
+                facilityBtn.style.display = hasManagerAccess ? 'block' : 'none';
+            }
+            
+            const mdContainer = document.getElementById('uploadPreviewMetadata');
+            if (mdContainer) {
+                mdContainer.innerHTML = `
+                    <div><strong>Category:</strong> ${UIManager.escapeHtml(data.hex)}</div>
+                    <div><strong>POI:</strong> ${UIManager.escapeHtml(data.poi)}</div>
+                    <div><strong>Type:</strong> <span style="color:var(--warning);">${UIManager.escapeHtml(data.type)}</span></div>
+                    <div><strong>Name:</strong> ${UIManager.escapeHtml(data.name)}</div>
+                    ${data.coords ? `<div><strong>Coords:</strong> ${UIManager.escapeHtml(data.coords)}</div>` : ''}
+                `;
+            }
+            
+            document.getElementById('uploadPreviewSearch').value = '';
+            UploadManager.renderUploadPreview();
+            
+        } catch (err) {
+            UIManager.showToast("Clipboard permission denied or failed to read. Use legacy mode.", "error");
+            console.error(err);
+        }
     }
 };
 
@@ -104,10 +163,19 @@ window.onclick = function(event) {
     if (event.target.classList.contains('modal')) {
         event.target.style.display = "none";
     }
+    
+    // Hide uploadTutorial if clicked outside of it and its toggle button
+    const uploadTutorial = document.getElementById('uploadTutorial');
+    const uploadTutorialBtn = document.getElementById('uploadTutorialBtn');
+    if (uploadTutorial && uploadTutorial.style.display !== 'none') {
+        if (!uploadTutorial.contains(event.target) && !uploadTutorialBtn.contains(event.target)) {
+            uploadTutorial.style.display = 'none';
+        }
+    }
 };
 
 window.toggleTutorial = (id) => {
-    const tutorials = ['stockpileTutorial', 'facilityTutorial', 'regimentTutorial', 'crateTutorial'];
+    const tutorials = ['stockpileTutorial', 'facilityTutorial', 'regimentTutorial', 'crateTutorial', 'uploadTutorial'];
     const el = document.getElementById(id);
     if(el) {
         const isCurrentlyVisible = el.style.display !== 'none';

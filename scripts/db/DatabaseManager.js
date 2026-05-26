@@ -26,7 +26,8 @@ export class DatabaseManager {
                     is_pinned: item.is_pinned,
                     priority: item.priority || 0,
                     target: item.target || 0,
-                    is_dynamic: item.is_dynamic !== false
+                    is_dynamic: item.is_dynamic !== false,
+                    item_icon: item.item_icon || ""
                 };
                 if (item.crate_amount) {
                     State.globalItemsConfig[item.item_name] = item.crate_amount;
@@ -40,6 +41,12 @@ export class DatabaseManager {
             gData.forEach(g => {
                 State.globalSettings[g.key] = g.value;
             });
+        }
+
+        const { data: usersData } = await supabaseClient.from('users').select('discord_id, name, avatar_url');
+        State.globalUsersMap = {};
+        if (usersData) {
+            usersData.forEach(u => State.globalUsersMap[u.discord_id] = u);
         }
 
         if (spError) {

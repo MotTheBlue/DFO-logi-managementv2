@@ -27,16 +27,23 @@ export class DashboardManager {
             let displayName = sp.display_name || sp.name;
             let nameHtml = displayName.toUpperCase() === 'PUBLIC' ? `<span class="public-badge">PUBLIC</span>` : UIManager.escapeHtml(displayName);
             if (sp.pinned) nameHtml = `<span style="color:#f59e0b; font-size: 14px;">📌</span> ` + nameHtml;
-            
+
             let coordDataAttr = sp.coords ? `data-coords="${UIManager.escapeHtml(sp.coords)}"` : '';
             let displayHtml = `<span class="name-cell" ${coordDataAttr}>${nameHtml}</span>`;
 
             let dateObj = new Date(sp.last_modified);
             let dateStr = isNaN(dateObj) ? "Unknown" : dateObj.toLocaleString();
-            let uploaderStr = sp.uploaded_by ? sp.uploaded_by : "Unknown";
-            let avatarHtml = sp.uploader_avatar 
-                ? `<img src="${UIManager.escapeHtml(sp.uploader_avatar)}" style="width:16px; height:16px; border-radius:50%; margin-right:4px; vertical-align:middle;">` 
-                : `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="margin-right:4px;"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>`;
+            let uploaderStr = "Unknown";
+            let avatarHtml = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="margin-right:4px;"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>`;
+            if (sp.updated_by) {
+                let updatedByUser = State.globalUsersMap[sp.updated_by];
+                if (updatedByUser) {
+                    uploaderStr = updatedByUser.name || "Unknown";
+                    if (updatedByUser.avatar_url) {
+                        avatarHtml = `<img src="${UIManager.escapeHtml(updatedByUser.avatar_url)}" style="width:16px; height:16px; border-radius:50%; margin-right:4px; vertical-align:middle;">`;
+                    }
+                }
+            }
 
             let rowClass = sp.pinned ? "data-row pinned-row" : "data-row";
 
@@ -45,12 +52,12 @@ export class DashboardManager {
             row.onclick = () => InventoryManager.openInventory(sp.id, displayName, sp.type);
             
             row.innerHTML = `
-                <td>${UIManager.escapeHtml(sp.hex)}</td>
-                <td>${UIManager.escapeHtml(sp.poi)}</td>
-                <td>${UIManager.escapeHtml(sp.type)}</td>
-                <td>${displayHtml}</td>
-                <td><span style="background:#222; color:var(--text-secondary); border:1px solid var(--panel-border); padding:4px 8px; border-radius:2px; font-size:12px; font-weight:600; display:inline-flex; align-items:center;">${avatarHtml}${UIManager.escapeHtml(uploaderStr)}</span></td>
-                <td>${dateStr}</td>
+                <td style="width: 16%;">${UIManager.escapeHtml(sp.hex)}</td>
+                <td style="width: 16%;">${UIManager.escapeHtml(sp.poi)}</td>
+                <td style="width: 16%;">${UIManager.escapeHtml(sp.type)}</td>
+                <td style="width: 20%;">${displayHtml}</td>
+                <td style="width: 16%;"><span style="background:#222; color:var(--text-secondary); border:1px solid var(--panel-border); padding:4px 8px; border-radius:2px; font-size:12px; font-weight:600; display:inline-flex; align-items:center;">${avatarHtml}${UIManager.escapeHtml(uploaderStr)}</span></td>
+                <td style="width: 16%;">${dateStr}</td>
             `;
             tbody.appendChild(row);
         });
@@ -141,8 +148,10 @@ export class DashboardManager {
                     valB = (b.display_name || b.name).toLowerCase(); 
                     break;
                 case 'uploader':
-                    valA = (a.uploaded_by || "").toLowerCase(); 
-                    valB = (b.uploaded_by || "").toLowerCase(); 
+                    let nameA = a.updated_by && State.globalUsersMap[a.updated_by] ? State.globalUsersMap[a.updated_by].name : "";
+                    let nameB = b.updated_by && State.globalUsersMap[b.updated_by] ? State.globalUsersMap[b.updated_by].name : "";
+                    valA = nameA.toLowerCase(); 
+                    valB = nameB.toLowerCase(); 
                     break;
                 case 'date':
                     valA = new Date(a.last_modified).getTime() || 0; 
@@ -258,6 +267,10 @@ export class DashboardManager {
                 let pClass = prio > 0 ? `priority-${prio}` : '';
                 let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
                 
+                let iconHtml = State.globalItemSettings[item.name]?.item_icon 
+                    ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[item.name].item_icon)}" referrerpolicy="no-referrer" style="width: 16px; height: 16px; object-fit: contain; vertical-align: middle; margin-right: 6px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
+                    : '';
+
                 let breakdown = '';
                 if (item.cratedQty > 0 && item.individualQty > 0) {
                     breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.individualQty.toLocaleString()} Individual • ${item.cratedQty.toLocaleString()} Crates</div>`;
@@ -267,8 +280,8 @@ export class DashboardManager {
 
                 cardHtml += `<div class="goal-item ${prio > 0 ? `has-priority ${pClass}-border` : ''}">
                     <div style="display:flex; flex-direction:column; flex:1;">
-                        <span style="color: white;">
-                            ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${UIManager.escapeHtml(item.name)}
+                        <span style="color: white; display:flex; align-items:center;">
+                            ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${iconHtml}${UIManager.escapeHtml(item.name)}
                         </span>
                         ${breakdown}
                     </div>

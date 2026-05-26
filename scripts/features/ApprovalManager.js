@@ -34,6 +34,28 @@ export class ApprovalManager {
         }
 
         this.pendingStockpiles = data || [];
+
+        // Check if there are any uploaders not in State.globalUsersMap
+        const missingIds = [];
+        this.pendingStockpiles.forEach(sp => {
+            if (sp.uploader && (!State.globalUsersMap || !State.globalUsersMap[sp.uploader])) {
+                missingIds.push(sp.uploader);
+            }
+        });
+
+        if (missingIds.length > 0) {
+            if (!State.globalUsersMap) State.globalUsersMap = {};
+            const { data: userData, error: userError } = await supabaseClient
+                .from('users')
+                .select('discord_id, name, avatar_url')
+                .in('discord_id', missingIds);
+            if (!userError && userData) {
+                userData.forEach(u => {
+                    State.globalUsersMap[u.discord_id] = u;
+                });
+            }
+        }
+
         this.renderPendingTable();
     }
 
@@ -41,9 +63,23 @@ export class ApprovalManager {
         const body = document.getElementById('approvalsTableBody');
         if (!body) return;
 
+        let pDot = document.getElementById('pendingApprovalsDot');
+        let mDot = document.getElementById('pendingApprovalsModalDot');
+        
         if (this.pendingStockpiles.length === 0) {
             body.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">No pending stockpiles requiring approval.</td></tr>`;
+            if (pDot) pDot.style.display = 'none';
+            if (mDot) mDot.style.display = 'none';
             return;
+        }
+
+        if (pDot) {
+            pDot.style.display = 'inline-flex';
+            pDot.textContent = this.pendingStockpiles.length;
+        }
+        if (mDot) {
+            mDot.style.display = 'inline-flex';
+            mDot.textContent = this.pendingStockpiles.length;
         }
 
         let html = '';
@@ -54,9 +90,34 @@ export class ApprovalManager {
                 ? `<span style="color: var(--warning); font-weight: bold;" title="New custom type! Will be added to templates upon approval.">⚠️ ${UIManager.escapeHtml(sp.type)}</span>`
                 : UIManager.escapeHtml(sp.type);
 
+            let uploaderId = sp.uploader;
+            let userObj = State.globalUsersMap ? State.globalUsersMap[uploaderId] : null;
+            let userName = userObj ? userObj.name : 'Unknown User';
+            let avatarUrl = '';
+            if (userObj && userObj.avatar_url) {
+                avatarUrl = userObj.avatar_url;
+            } else if (uploaderId) {
+                try {
+                    avatarUrl = `https://cdn.discordapp.com/embed/avatars/${(BigInt(uploaderId) >> 22n) % 6n}.png`;
+                } catch (e) {
+                    avatarUrl = `https://cdn.discordapp.com/embed/avatars/0.png`;
+                }
+            } else {
+                avatarUrl = `https://cdn.discordapp.com/embed/avatars/0.png`;
+            }
+
             html += `
                 <tr class="table-row-hover">
-                    <td>${UIManager.escapeHtml(sp.uploaded_by)}</td>
+                    <td class="uploader-cell">
+                        <span class="uploader-discord-id">${UIManager.escapeHtml(sp.uploader)}</span>
+                        <div class="user-hover-card">
+                            <img class="user-hover-avatar" src="${avatarUrl}" alt="Avatar">
+                            <div class="user-hover-info">
+                                <div class="user-hover-name">${UIManager.escapeHtml(userName)}</div>
+                                <div class="user-hover-id">@${UIManager.escapeHtml(sp.uploader)}</div>
+                            </div>
+                        </div>
+                    </td>
                     <td>${UIManager.escapeHtml(sp.name)}</td>
                     <td>${UIManager.escapeHtml(sp.hex)} / ${UIManager.escapeHtml(sp.poi)}</td>
                     <td>${typeHtml}</td>
@@ -84,11 +145,14 @@ export class ApprovalManager {
         let hasRegular = false;
 
         (sp.inventory || []).forEach(item => {
+            let iconHtml = State.globalItemSettings[item.name]?.item_icon 
+                ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[item.name].item_icon)}" referrerpolicy="no-referrer" style="width: 16px; height: 16px; object-fit: contain; vertical-align: middle; margin-right: 6px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
+                : '';
             if (item.qty > 0) {
-                presentHtml += `<li><strong>${UIManager.escapeHtml(item.name)}</strong>: ${item.qty}</li>`;
+                presentHtml += `<li style="display:flex; align-items:center; margin-bottom: 2px;">${iconHtml}<strong>${UIManager.escapeHtml(item.name)}</strong>: <span style="margin-left: 4px;">${item.qty}</span></li>`;
                 hasPresent = true;
             } else {
-                regularHtml += `<li>${UIManager.escapeHtml(item.name)}: 0</li>`;
+                regularHtml += `<li style="display:flex; align-items:center; margin-bottom: 2px;">${iconHtml}${UIManager.escapeHtml(item.name)}: <span style="margin-left: 4px;">0</span></li>`;
                 hasRegular = true;
             }
         });
@@ -103,7 +167,7 @@ export class ApprovalManager {
 
         UIManager.showModal(`Contents of ${UIManager.escapeHtml(sp.name)}`, `
             <div style="color: var(--text-primary); max-height: 400px; overflow-y: auto;">
-                <p><strong>Uploader:</strong> ${UIManager.escapeHtml(sp.uploaded_by)}</p>
+                <p><strong>Uploader ID:</strong> ${UIManager.escapeHtml(sp.uploader || 'Unknown')}</p>
                 <p><strong>Hex:</strong> ${UIManager.escapeHtml(sp.hex)}</p>
                 <p><strong>POI:</strong> ${UIManager.escapeHtml(sp.poi)}</p>
                 <p><strong>Type:</strong> ${UIManager.escapeHtml(sp.type)}</p>
@@ -145,8 +209,8 @@ export class ApprovalManager {
             is_facility: sp.is_facility, 
             scode: sp.scode, 
             inventory: sp.inventory,
-            uploaded_by: sp.uploaded_by,
-            uploader_avatar: sp.uploader_avatar,
+            uploader: sp.uploader,
+            updated_by: sp.uploader,
             pinned: sp.is_facility ? true : false
         };
 
@@ -160,8 +224,7 @@ export class ApprovalManager {
         if (existingMatches && existingMatches.length > 0) {
             const { error: updErr } = await supabaseClient.from('stockpiles').update({
                 inventory: newSp.inventory,
-                uploaded_by: newSp.uploaded_by,
-                uploader_avatar: newSp.uploader_avatar,
+                updated_by: newSp.uploader,
                 last_modified: new Date().toISOString()
             }).eq('id', existingMatches[0].id);
 
