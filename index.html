@@ -399,9 +399,11 @@
                 <table style="margin: 0; border: none; table-layout: fixed;">
                     <thead>
                         <tr>
-                            <th onclick="GlobalInventoryManager.actionSort('name')" style="cursor:pointer; width: 45%;">
+                            <th onclick="GlobalInventoryManager.actionSort('name')" style="cursor:pointer; width: 35%;">
                                 Item Name <span id="sort-global-name" class="sort-icon"></span></th>
-                            <th onclick="GlobalInventoryManager.actionSort('qty')" style="cursor:pointer; width: 35%;">
+                            <th onclick="GlobalInventoryManager.actionSort('crates')" style="cursor:pointer; width: 25%;">
+                                Total Crates <span id="sort-global-crates" class="sort-icon"></span></th>
+                            <th onclick="GlobalInventoryManager.actionSort('qty')" style="cursor:pointer; width: 20%;">
                                 Total Quantity <span id="sort-global-qty" class="sort-icon"></span></th>
                             <th style="width: 20%; text-align: right;">Actions</th>
                         </tr>
@@ -580,7 +582,8 @@
                 <textarea id="csvInput" rows="10"
                     style="width:100%; box-sizing:border-box; padding:15px; font-family:'Courier New', monospace; font-size:13px; margin-bottom:20px; border:1px solid var(--panel-border); border-radius:2px; background:#111; color:white; resize:vertical; outline:none;"
                     placeholder="Paste data here..." onfocus="this.style.borderColor='var(--accent)'"
-                    onblur="this.style.borderColor='var(--panel-border)'"></textarea>
+                    onblur="this.style.borderColor='var(--panel-border)'"
+                    oninput="UploadManager.handleCsvInput()"></textarea>
 
                 <div id="uploadLegacyButtons" style="display:flex; justify-content:flex-end; gap:10px;">
                     <button class="btn btn-secondary"
@@ -630,7 +633,7 @@
                     <button class="btn btn-secondary"
                         onclick="document.getElementById('uploadModal').style.display='none'; UploadManager.resetUploadModal()">Cancel</button>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn btn-primary" onclick="UploadManager.commitUpload(false)">Upload as
+                        <button id="regularCommitBtn" class="btn btn-primary" onclick="UploadManager.commitUpload(false)">Upload as
                             Regular</button>
                         <button id="facilityCommitBtn" class="btn"
                             style="background:#111; color:var(--success); border-color:var(--success); display:none;"

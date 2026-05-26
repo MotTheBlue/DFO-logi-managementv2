@@ -219,7 +219,7 @@ export class DashboardManager {
             if (searchName && !(sp.name.toLowerCase().includes(searchName) || (sp.display_name && sp.display_name.toLowerCase().includes(searchName)))) return false;
 
             const inv = State.globalInventories[sp.id] || [];
-            let hasTargets = inv.some(i => parseInt(i.target) > 0);
+            let hasTargets = inv.some(i => parseInt(i.target_crates) > 0);
             if (!hasTargets) return false;
 
             if (searchItem) {
@@ -239,7 +239,7 @@ export class DashboardManager {
 
         const renderCard = (sp, hexSafe) => {
             let inv = InventoryManager.aggregateInventory(State.globalInventories[sp.id] || []);
-            let targetItems = inv.filter(i => parseInt(i.target) > 0);
+            let targetItems = inv.filter(i => parseInt(i.target_crates) > 0);
             
             targetItems.sort((a, b) => {
                 let aPrio = State.globalItemSettings[a.name]?.priority || 0;
@@ -260,8 +260,8 @@ export class DashboardManager {
                 <h3><span style="color:${pinIconColor}; margin-right:5px;">📌</span> ${displayName} <span style="font-size:12px; color:#64748b; margin-left:5px;">(${UIManager.escapeHtml(sp.poi)})</span></h3>`;
             
             targetItems.forEach(item => {
-                let q = parseInt(item.qty) || 0;
-                let t = parseInt(item.target);
+                let q = parseInt(item.cratedQty) || 0;
+                let t = parseInt(item.target_crates);
                 let statusClass = q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under';
                 let prio = State.globalItemSettings[item.name]?.priority || 0;
                 let pClass = prio > 0 ? `priority-${prio}` : '';
@@ -272,10 +272,14 @@ export class DashboardManager {
                     : '';
 
                 let breakdown = '';
-                if (item.cratedQty > 0 && item.individualQty > 0) {
-                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.individualQty.toLocaleString()} Individual • ${item.cratedQty.toLocaleString()} Crates</div>`;
-                } else if (item.cratedQty > 0) {
-                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.cratedQty.toLocaleString()} Crates</div>`;
+                if (item.qty > 0 || t > 0) {
+                    let cm = State.globalItemsConfig[item.name] || 1;
+                    let totalTarget = t * cm;
+                    if (totalTarget > 0) {
+                        breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.qty.toLocaleString()} / ${totalTarget.toLocaleString()} Total</div>`;
+                    } else if (item.qty > 0) {
+                        breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.qty.toLocaleString()} Total</div>`;
+                    }
                 }
 
                 cardHtml += `<div class="goal-item ${prio > 0 ? `has-priority ${pClass}-border` : ''}">

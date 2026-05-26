@@ -735,6 +735,7 @@ async function saveAllItemsConfig() {
                 item_icon: item.item_icon || null,
                 priority: item.priority || 0,
                 target: item.target || 0,
+                target_crates: item.target_crates || 0,
                 is_pinned: item.is_pinned || false
             });
         }

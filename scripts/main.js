@@ -99,13 +99,10 @@ window.openUploadModal = async () => {
         if (csvInput) csvInput.value = '';
 
         document.getElementById('uploadLegacyButtons').style.display = 'flex';
-        document.getElementById('uploadPreviewButtons').style.display = 'none';
+        let pBtns = document.getElementById('uploadPreviewButtons');
+        if (pBtns) pBtns.style.display = 'none';
         
-        document.getElementById('regularUploadSubmit').style.display = 'block';
-        const facilityBtn = document.getElementById('facilityUploadSubmit');
-        if (facilityBtn) {
-            facilityBtn.style.display = hasManagerAccess ? 'block' : 'none';
-        }
+        UploadManager.updateUploadButtons(null, true);
     } else {
         try {
             const text = await navigator.clipboard.readText();
@@ -127,10 +124,7 @@ window.openUploadModal = async () => {
             let prevSec = document.getElementById('uploadPreviewSection');
             if (prevSec) prevSec.style.display = 'flex';
             
-            const facilityBtn = document.getElementById('facilityCommitBtn');
-            if (facilityBtn) {
-                facilityBtn.style.display = hasManagerAccess ? 'block' : 'none';
-            }
+            UploadManager.updateUploadButtons(data, false);
             
             const mdContainer = document.getElementById('uploadPreviewMetadata');
             if (mdContainer) {

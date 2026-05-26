@@ -5,7 +5,7 @@ import { DatabaseManager } from '../db/DatabaseManager.js';
 import { Settings } from '../core/Settings.js';
 
 export class InventoryManager {
-    static currentSort = { column: 'name', direction: 'asc' };
+    static currentSort = { column: 'crates', direction: 'desc' };
     static markedMissingItems = new Set();
     static hasShownTargetToast = false;
 
@@ -31,13 +31,14 @@ export class InventoryManager {
             }
             
             if (!itemMap[itemName]) {
-                itemMap[itemName] = { name: itemName, qty: 0, individualQty: 0, cratedQty: 0, target: parseInt(item.target) || 0, _isNewMarked: item._isNewMarked };
+                itemMap[itemName] = { name: itemName, qty: 0, individualQty: 0, cratedQty: 0, target: parseInt(item.target) || 0, target_crates: parseInt(item.target_crates) || 0, _isNewMarked: item._isNewMarked };
             }
             
             itemMap[itemName].qty += qty;
             if (isCrate) itemMap[itemName].cratedQty += originalQty;
             else itemMap[itemName].individualQty += originalQty;
             if (parseInt(item.target) > 0) itemMap[itemName].target = parseInt(item.target);
+            if (parseInt(item.target_crates) > 0) itemMap[itemName].target_crates = parseInt(item.target_crates);
             if (item._isNewMarked) itemMap[itemName]._isNewMarked = true;
         });
         return Object.values(itemMap);
@@ -155,9 +156,13 @@ export class InventoryManager {
                     valA = parseInt(a.qty) || 0;
                     valB = parseInt(b.qty) || 0;
                     break;
+                case 'crates':
+                    valA = parseInt(a.cratedQty) || 0;
+                    valB = parseInt(b.cratedQty) || 0;
+                    break;
                 case 'target':
-                    valA = parseInt(a.target) || 0;
-                    valB = parseInt(b.target) || 0;
+                    valA = parseInt(a.target_crates) || 0;
+                    valB = parseInt(b.target_crates) || 0;
                     break;
             }
             if (valA < valB) return this.currentSort.direction === 'asc' ? -1 : 1;
@@ -165,15 +170,18 @@ export class InventoryManager {
             return 0;
         });
 
+        let hasCrates = inv.some(i => i.cratedQty > 0);
+
         let sortHtml = `<table style="width: 100%; border-collapse: collapse;">
             <thead>
                 <tr>
                     <th onclick="InventoryManager.actionSort('${id}', 'name')" style="padding: 10px; text-align: left; border-bottom: 1px solid var(--panel-border); cursor: pointer;">
                         Name ${this.currentSort.column === 'name' ? (this.currentSort.direction === 'asc' ? '▲' : '▼') : ''}
                     </th>
-                    <th onclick="InventoryManager.actionSort('${id}', 'quantity')" style="padding: 10px; text-align: right; border-bottom: 1px solid var(--panel-border); cursor: pointer; width: 120px;">
-                        Quantity ${this.currentSort.column === 'quantity' ? (this.currentSort.direction === 'asc' ? '▲' : '▼') : ''}
-                    </th>
+                    ${hasCrates ? `
+                    <th onclick="InventoryManager.actionSort('${id}', 'crates')" style="padding: 10px; text-align: right; border-bottom: 1px solid var(--panel-border); cursor: pointer; width: 120px;">
+                        Crates ${this.currentSort.column === 'crates' ? (this.currentSort.direction === 'asc' ? '▲' : '▼') : ''}
+                    </th>` : ''}
                     <th onclick="InventoryManager.actionSort('${id}', 'target')" style="padding: 10px; text-align: right; border-bottom: 1px solid var(--panel-border); cursor: pointer; width: 120px;">
                         Target ${this.currentSort.column === 'target' ? (this.currentSort.direction === 'asc' ? '▲' : '▼') : ''}
                     </th>
@@ -189,28 +197,29 @@ export class InventoryManager {
             if (searchTerm !== "" && !item.name.toLowerCase().includes(searchTerm)) return;
 
             let q = parseInt(item.qty) || 0;
-            let t = parseInt(item.target) || 0;
+            let tc = parseInt(item.target_crates) || 0;
             
-            if (q === 0 && t === 0 && !item._isNewMarked) return;
+            if (q === 0 && tc === 0 && !item._isNewMarked) return;
             
             let warningHtml = '';
-            if (q === 0 && t === 0 && item._isNewMarked) {
+            if (q === 0 && tc === 0 && item._isNewMarked) {
                 warningHtml = `<span title="Not making changes to target will discard record" style="margin-left: 8px; font-size:14px; cursor:help;">⚠️</span>`;
             }
             
             visibleCount++;
             let qtyDisplay = `<span class="inv-qty" style="color: white;">${item.qty}</span>`;
+            let crateQtyDisplay = `<span style="color: white;">${item.cratedQty || 0}</span>`;
             
             let safeName = UIManager.escapeHtml(item.name);
             let safeNameArg = safeName.replace(/'/g, "\\'");
             let targetBtnHtml = '';
             if (hasManagerAccess) {
-                targetBtnHtml = `<button class="btn-icon" onclick="inlineEditTarget(this, '${id}', '${safeNameArg}', '${item.target}')" style="margin-left:12px; padding:4px 8px; font-size:11px;">Target</button>`;
+                targetBtnHtml = `<button class="btn-icon" onclick="InventoryManager.inlineEditTarget(this, '${id}', '${safeNameArg}', '${tc}', true)" style="margin-left:12px; padding:4px 8px; font-size:11px;" title="Set Crate Target"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-target"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></button>`;
             }
             
-            if (t > 0) {
-                let statusClass = q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under';
-                qtyDisplay = `<span class="goal-text ${statusClass}">${q} / ${t}</span>`;
+            if (tc > 0) {
+                let statusClassCrate = (item.cratedQty || 0) >= tc ? 'goal-met' : (item.cratedQty || 0) >= tc * 0.5 ? 'goal-halfway' : 'goal-under';
+                crateQtyDisplay = `<span class="goal-text ${statusClassCrate}">${item.cratedQty || 0} / ${tc}</span>`;
             }
             
             let prio = State.globalItemSettings[item.name]?.priority || 0;
@@ -222,10 +231,14 @@ export class InventoryManager {
                 : '';
 
             let breakdown = '';
-            if (item.cratedQty > 0 && item.individualQty > 0) {
-                breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.individualQty.toLocaleString()} Individual • ${item.cratedQty.toLocaleString()} Crates</div>`;
-            } else if (item.cratedQty > 0) {
-                breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.cratedQty.toLocaleString()} Crates</div>`;
+            if (item.qty > 0 || tc > 0) {
+                let cm = State.globalItemsConfig[item.name] || 1;
+                let totalTarget = tc * cm;
+                if (totalTarget > 0) {
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.qty.toLocaleString()} / ${totalTarget.toLocaleString()} Total</div>`;
+                } else if (item.qty > 0) {
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.qty.toLocaleString()} Total</div>`;
+                }
             }
 
             html += `<tr class="data-row" style="border-bottom: 1px solid #333; ${prio > 0 ? `background-color: var(--prio-${prio}-bg);` : ''}">
@@ -237,11 +250,9 @@ export class InventoryManager {
                         ${breakdown}
                     </div>
                 </td>
+                ${hasCrates ? `<td style="padding: 10px; text-align: right; vertical-align: middle; width: 120px;">${crateQtyDisplay}</td>` : ''}
                 <td style="padding: 10px; text-align: right; vertical-align: middle; width: 120px;">
-                    ${qtyDisplay}
-                </td>
-                <td style="padding: 10px; text-align: right; vertical-align: middle; width: 120px;">
-                    ${t > 0 ? `<span style="margin-right:8px; color:var(--text-secondary);">${t}</span>` : ''}
+                    ${tc > 0 ? `<span style="margin-right:8px; color:var(--text-secondary);">${tc}</span>` : ''}
                     ${targetBtnHtml}
                 </td>
             </tr>`;
@@ -266,7 +277,7 @@ export class InventoryManager {
         if (sp) this.openInventory(sp.id, sp.name, sp.type);
     }
 
-    static inlineEditTarget(btn, id, itemName, currentTarget) {
+    static inlineEditTarget(btn, id, itemName, currentTarget, isCrateTarget = false) {
         let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
         if (!hasManagerAccess) { UIManager.showToast("Action restricted.", "error"); return; }
         
@@ -301,8 +312,15 @@ export class InventoryManager {
             if (!State.globalInventories[id]) State.globalInventories[id] = [];
             
             let invItem = State.globalInventories[id].find(i => i.name === itemName);
-            if (invItem) { invItem.target = targetValue; } 
-            else { State.globalInventories[id].push({ name: itemName, qty: "0", target: targetValue }); }
+            if (invItem) { 
+                if (isCrateTarget) invItem.target_crates = targetValue;
+                else invItem.target = targetValue;
+            } else { 
+                let newObj = { name: itemName, qty: "0", target: "0", target_crates: "0" };
+                if (isCrateTarget) newObj.target_crates = targetValue;
+                else newObj.target = targetValue;
+                State.globalInventories[id].push(newObj);
+            }
             
             // Render locally
             this.openInventory(State.currentModalId, State.currentModalName, State.currentModalType);
@@ -409,8 +427,9 @@ export class InventoryManager {
             State.globalInventories[State.currentModalId] = State.globalInventories[State.currentModalId].filter(i => {
                 let q = parseInt(i.qty) || 0;
                 let t = parseInt(i.target) || 0;
-                if (t > 0) hasActiveTarget = true;
-                return q > 0 || t > 0;
+                let tc = parseInt(i.target_crates) || 0;
+                if (t > 0 || tc > 0) hasActiveTarget = true;
+                return q > 0 || t > 0 || tc > 0;
             });
         }
         

@@ -27,6 +27,7 @@ export class DatabaseManager {
                     is_pinned: item.is_pinned,
                     priority: item.priority || 0,
                     target: item.target || 0,
+                    target_crates: item.target_crates || 0,
                     is_dynamic: item.is_dynamic !== false,
                     item_icon: item.item_icon || ""
                 };

@@ -5,22 +5,22 @@ import { DatabaseManager } from '../db/DatabaseManager.js';
 
 export class UploadManager {
     static pendingUploadData = null;
-    static previewSort = { column: 'name', direction: 'asc' };
+    static previewSort = { column: 'qty', direction: 'desc' };
 
-    static parseCSVData(text) {
+    static parseCSVData(text, silent = false) {
         const lines = text.split("\n").map(l => l.trim()).filter(l => l !== "");
         const firstLine = lines[0].split(",");
-        if (firstLine.length < 2) { UIManager.showToast("Invalid first line format.", "error"); return null; }
+        if (firstLine.length < 2) { if (!silent) UIManager.showToast("Invalid first line format.", "error"); return null; }
         
         const metaParts = firstLine[0].split(" - ");
-        if (metaParts.length < 4) { UIManager.showToast("Invalid metadata format.", "error"); return null; }
+        if (metaParts.length < 4) { if (!silent) UIManager.showToast("Invalid metadata format.", "error"); return null; }
         
         const hex = metaParts[0].trim();
         const poi = metaParts[1].trim();
         const type = metaParts[2].trim();
         
         if (type.includes("-")) {
-            UIManager.showToast("Invalid data type: Type cannot contain hyphens (-).", "error");
+            if (!silent) UIManager.showToast("Invalid data type: Type cannot contain hyphens (-).", "error");
             return null;
         }
         
@@ -51,6 +51,58 @@ export class UploadManager {
         const isPublic = name.toLowerCase().includes("public");
         
         return { hex, poi, type, name, coords, parsedItems, parsedItemNames, isPublic };
+    }
+
+    static handleCsvInput() {
+        const text = document.getElementById('csvInput').value.trim();
+        if (!text) {
+            this.updateUploadButtons(null, true);
+            return;
+        }
+        let data = this.parseCSVData(text, true);
+        this.updateUploadButtons(data, true);
+    }
+
+    static updateUploadButtons(data, isLegacy) {
+        let hasManagerAccess = State.globalUserRole === 'admin' || State.globalUserRole === 'manager';
+        
+        const regBtnId = isLegacy ? 'regularUploadSubmit' : 'regularCommitBtn';
+        const facBtnId = isLegacy ? 'facilityUploadSubmit' : 'facilityCommitBtn';
+        
+        const regBtn = document.getElementById(regBtnId);
+        const facBtn = document.getElementById(facBtnId);
+        
+        // Reset defaults
+        if (regBtn) {
+            regBtn.style.display = 'block';
+            regBtn.innerText = isLegacy ? 'Upload Data' : 'Upload as Regular';
+        }
+        if (facBtn) {
+            facBtn.style.display = hasManagerAccess ? 'block' : 'none';
+            facBtn.innerText = isLegacy ? 'Upload as Facility Stockpile' : 'Upload as Facility';
+        }
+
+        if (!data) return;
+
+        let existsAsRegular = State.globalStockpiles.find(s => s.hex === data.hex && s.poi === data.poi && s.type === data.type && s.name === data.name && !s.is_facility);
+        let existsAsFacility = State.globalStockpiles.find(s => s.hex === data.hex && s.poi === data.poi && s.type === data.type && s.name === data.name && s.is_facility);
+
+        if (existsAsRegular && !existsAsFacility) {
+            if (regBtn) regBtn.innerText = 'Update Stockpile';
+            if (facBtn) facBtn.style.display = 'none';
+        } else if (existsAsFacility && !existsAsRegular) {
+            if (regBtn) regBtn.style.display = 'none';
+            if (facBtn) {
+                facBtn.style.display = 'block'; 
+                facBtn.innerText = 'Update Facility';
+            }
+        } else if (existsAsRegular && existsAsFacility) {
+            if (regBtn) regBtn.innerText = 'Update Stockpile';
+            if (facBtn) {
+                facBtn.style.display = 'block';
+                facBtn.innerText = 'Update Facility';
+            }
+        }
     }
 
     static parseAndPreviewCSV() {

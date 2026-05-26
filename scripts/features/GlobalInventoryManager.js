@@ -5,7 +5,7 @@ import { Settings } from '../core/Settings.js';
 
 export class GlobalInventoryManager {
     static globalItems = [];
-    static currentSort = { column: 'qty', direction: 'desc' };
+    static currentSort = { column: 'crates', direction: 'desc' };
 
     static computeGlobalInventory() {
         let itemMap = {};
@@ -136,11 +136,22 @@ export class GlobalInventoryManager {
     static getEffectivePriority(item, s) {
         let isDynamic = State.globalSettings['dynamic_priority'] === 'true';
         let target = s ? (parseInt(s.target) || 0) : 0;
+        let targetCrates = s ? (parseInt(s.target_crates) || 0) : 0;
         let manualPrio = s ? (s.priority || 0) : 0;
         let isItemDynamic = s ? (s.is_dynamic !== false) : true;
         
-        if (isDynamic && isItemDynamic && target > 0) {
-            let progress = item.totalQty / target;
+        let activeTarget = targetCrates > 0 ? targetCrates : target;
+        
+        if (isDynamic && isItemDynamic && activeTarget > 0) {
+            let progress = 0;
+            if (targetCrates > 0) {
+                let crateMultiplier = State.globalItemsConfig[item.name] || 1;
+                let effectiveCrates = (item.cratedQty || 0) + ((item.individualQty || 0) / crateMultiplier);
+                progress = effectiveCrates / targetCrates;
+            } else {
+                progress = item.totalQty / target;
+            }
+
             if (progress >= 1.0) return 0;
             if (progress < 0.30) return 1;
             if (progress < 0.50) return 2;
@@ -167,6 +178,9 @@ export class GlobalInventoryManager {
             if (this.currentSort.column === 'qty') {
                 valA = a.totalQty;
                 valB = b.totalQty;
+            } else if (this.currentSort.column === 'crates') {
+                valA = a.cratedQty || 0;
+                valB = b.cratedQty || 0;
             } else {
                 valA = a.name ? String(a.name).toLowerCase() : "";
                 valB = b.name ? String(b.name).toLowerCase() : "";
@@ -179,7 +193,7 @@ export class GlobalInventoryManager {
     }
 
     static updateSortIcons() {
-        const columns = ['name', 'qty'];
+        const columns = ['name', 'qty', 'crates'];
         columns.forEach(col => {
             const iconEl = document.getElementById(`sort-global-${col}`);
             if (iconEl) {
@@ -211,6 +225,7 @@ export class GlobalInventoryManager {
             let s = State.globalItemSettings[item.name];
             let prio = GlobalInventoryManager.getEffectivePriority(item, s);
             let target = s ? (parseInt(s.target) || 0) : 0;
+            let targetCrates = s ? (parseInt(s.target_crates) || 0) : 0;
             let isPinned = s ? s.is_pinned : false;
             
             let pClass = prio > 0 ? `priority-${prio}` : '';
@@ -224,15 +239,18 @@ export class GlobalInventoryManager {
                            (isPinned ? 'background-color: #112211;' : '');
             
             html += `<tr class="data-row" style="${rowStyle} cursor: pointer;" onclick="if(event.target.tagName !== 'BUTTON' && event.target.tagName !== 'svg' && event.target.tagName !== 'path' && event.target.tagName !== 'circle' && event.target.tagName !== 'line') { this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'table-row' : 'none'; }">
-                <td style="width: 45%;">
+                <td style="width: 35%;">
                     <div style="display:flex; align-items:center; color: white;">
                         ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${iconHtml}${UIManager.escapeHtml(item.name)}
                     </div>
                 </td>
-                <td style="font-weight: 600; width: 35%;">
-                    ${target > 0 
-                        ? `<span class="goal-text ${target > 0 ? (item.totalQty >= target ? 'goal-met' : item.totalQty >= target * 0.5 ? 'goal-halfway' : 'goal-under') : ''}">${item.totalQty.toLocaleString()} / ${target.toLocaleString()}</span>` 
-                        : `<span style="color: white;">${item.totalQty.toLocaleString()}</span>`}
+                <td style="font-weight: 600; width: 25%;">
+                    ${targetCrates > 0 
+                        ? `<span class="goal-text ${targetCrates > 0 ? (item.cratedQty >= targetCrates ? 'goal-met' : item.cratedQty >= targetCrates * 0.5 ? 'goal-halfway' : 'goal-under') : ''}">${(item.cratedQty || 0).toLocaleString()} / ${targetCrates.toLocaleString()}</span>` 
+                        : `<span style="color: white;">${(item.cratedQty || 0).toLocaleString()}</span>`}
+                </td>
+                <td style="font-weight: 600; width: 20%;">
+                    <span style="color: white;">${item.totalQty.toLocaleString()}</span>
                 </td>
                 <td style="text-align: right; width: 20%;">
                     <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px; ${isPinned ? 'background-color: #112211; color: #10b981; border-color: #112211;' : ''}" onclick="GlobalInventoryManager.actionToggleSetting(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', 'is_pinned')" title="Toggle Pin">
@@ -241,7 +259,7 @@ export class GlobalInventoryManager {
                     <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px;" onclick="GlobalInventoryManager.actionSetPriority(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}')" title="Set Priority">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
                     </button>
-                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="GlobalInventoryManager.actionSetTarget(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', ${target})" title="Set Global Target">
+                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="GlobalInventoryManager.actionSetTarget(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', ${targetCrates}, true)" title="Set Crate Target">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
                     </button>
                 </td>
@@ -252,9 +270,11 @@ export class GlobalInventoryManager {
             sortedLocations.forEach(loc => {
                 let locBreakdown = '';
                 if (loc.cratedQty > 0 && loc.individualQty > 0) {
-                    locBreakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.individualQty.toLocaleString()} Individual • ${loc.cratedQty.toLocaleString()} Crates</div>`;
+                    locBreakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.cratedQty.toLocaleString()} crates + ${loc.individualQty.toLocaleString()}</div>`;
                 } else if (loc.cratedQty > 0) {
-                    locBreakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.cratedQty.toLocaleString()} Crates</div>`;
+                    locBreakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.cratedQty.toLocaleString()} crates</div>`;
+                } else if (loc.individualQty > 0) {
+                    locBreakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.individualQty.toLocaleString()} individuals</div>`;
                 }
                 
                 let safeSpName = UIManager.escapeHtml(loc.spName).replace(/'/g, "\\'");
@@ -269,7 +289,7 @@ export class GlobalInventoryManager {
             breakdownHtml += `</div>`;
 
             html += `<tr style="display: none; background: #111;">
-                <td colspan="3" style="padding: 0; border-top: 1px solid #333;">
+                <td colspan="4" style="padding: 0; border-top: 1px solid #333;">
                     ${breakdownHtml}
                 </td>
             </tr>`;
@@ -285,7 +305,7 @@ export class GlobalInventoryManager {
 
         let activeItems = this.globalItems.filter(i => {
             let s = State.globalItemSettings[i.name];
-            return s && (s.is_pinned || s.priority > 0 || parseInt(s.target) > 0);
+            return s && (s.is_pinned || s.priority > 0 || parseInt(s.target_crates) > 0);
         });
         
         if (activeItems.length === 0) {
@@ -327,8 +347,8 @@ export class GlobalInventoryManager {
         activeItems.forEach(item => {
             let s = State.globalItemSettings[item.name];
             let prio = GlobalInventoryManager.getEffectivePriority(item, s);
-            let target = parseInt(s?.target) || 0;
-            let q = item.totalQty;
+            let targetCrates = parseInt(s?.target_crates) || 0;
+            let cratedQty = item.cratedQty || 0;
             
             let pClass = prio > 0 ? `priority-${prio}` : '';
             let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
@@ -336,8 +356,8 @@ export class GlobalInventoryManager {
             let borderStyle = prio > 0 ? `border: 1px solid var(--prio-${prio});` : '';
             let bgStyle = prio > 0 ? `background-color: var(--prio-${prio}-bg);` : '';
             
-            let statusClass = target > 0 ? (q >= target ? 'goal-met' : q >= target * 0.5 ? 'goal-halfway' : 'goal-under') : '';
-            let targetDisplay = target > 0 ? `<span class="goal-text ${statusClass}" style="margin-left: 8px; font-size: 14px;">/ ${target.toLocaleString()}</span>` : '';
+            let statusClass = targetCrates > 0 ? (cratedQty >= targetCrates ? 'goal-met' : cratedQty >= targetCrates * 0.5 ? 'goal-halfway' : 'goal-under') : '';
+            let targetDisplay = targetCrates > 0 ? `<span class="goal-text ${statusClass}" style="margin-left: 8px; font-size: 14px;">/ ${targetCrates.toLocaleString()}</span>` : '';
 
             let iconHtml = State.globalItemSettings[item.name]?.item_icon 
                 ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[item.name].item_icon)}" referrerpolicy="no-referrer" style="width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 8px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
@@ -346,14 +366,17 @@ export class GlobalInventoryManager {
             html += `<div class="global-item-row draggable-global-card" ${dragAttr} data-name="${UIManager.escapeHtml(item.name)}" style="padding: 10px 14px; border-bottom: 1px solid var(--panel-border); background: ${prio > 0 ? `var(--prio-${prio}-bg)` : 'transparent'}; border-left: ${prio > 0 ? `3px solid var(--prio-${prio})` : 'none'};">
                 <details style="cursor: pointer; width: 100%;" name="globalAccordion" ontoggle="GlobalInventoryManager.handleAccordion(this)">
                     <summary style="display: flex; justify-content: space-between; align-items: center; list-style: none; outline: none; user-select: none;">
-                        <span style="font-weight: 500; font-size: 15px; color: white; display: flex; align-items: center;">
-                            ${prio > 0 ? `<span class="priority-num ${pClass}" style="font-size:13px; margin-right: 8px;">${rom}</span>` : ''} 
-                            ${iconHtml}${UIManager.escapeHtml(item.name)}
-                        </span>
+                        <div style="display:flex; flex-direction:column;">
+                            <span style="font-weight: 500; font-size: 15px; color: white; display: flex; align-items: center;">
+                                ${prio > 0 ? `<span class="priority-num ${pClass}" style="font-size:13px; margin-right: 8px;">${rom}</span>` : ''} 
+                                ${iconHtml}${UIManager.escapeHtml(item.name)}
+                            </span>
+                            ${item.totalQty > 0 || targetCrates > 0 ? `<span style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.totalQty.toLocaleString()}${targetCrates > 0 ? ` / ${(targetCrates * (State.globalItemsConfig[item.name] || 1)).toLocaleString()}` : ''} Total</span>` : ''}
+                        </div>
                         <div>
-                            ${target > 0 
-                                ? `<span class="goal-text ${statusClass}" style="font-weight: 700; font-size: 15px;">${q.toLocaleString()} / ${target.toLocaleString()}</span>` 
-                                : `<span style="font-weight: 700; color: white; font-size: 15px;">${q.toLocaleString()}</span>`}
+                            ${targetCrates > 0 
+                                ? `<span class="goal-text ${statusClass}" style="font-weight: 700; font-size: 15px;">${cratedQty.toLocaleString()} / ${targetCrates.toLocaleString()}</span>` 
+                                : `<span style="font-weight: 700; color: white; font-size: 15px;">${cratedQty.toLocaleString()}</span>`}
                         </div>
                     </summary>
                     <div style="padding: 10px 0 5px 20px; display: flex; flex-direction: column; gap: 4px;">`;
@@ -362,9 +385,11 @@ export class GlobalInventoryManager {
             sortedLocations.forEach(loc => {
                 let breakdown = '';
                 if (loc.cratedQty > 0 && loc.individualQty > 0) {
-                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.individualQty.toLocaleString()} Individual • ${loc.cratedQty.toLocaleString()} Crates</div>`;
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.cratedQty.toLocaleString()} crates + ${loc.individualQty.toLocaleString()} individuals</div>`;
                 } else if (loc.cratedQty > 0) {
-                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.cratedQty.toLocaleString()} Crates</div>`;
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.cratedQty.toLocaleString()} crates</div>`;
+                } else if (loc.individualQty > 0) {
+                    breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${loc.individualQty.toLocaleString()} individuals</div>`;
                 }
                 
                 let safeSpName = UIManager.escapeHtml(loc.spName).replace(/'/g, "\\'");
@@ -525,7 +550,7 @@ export class GlobalInventoryManager {
         }
     };
 
-    static actionSetTarget(event, itemName, currentTarget) {
+    static actionSetTarget(event, itemName, currentTarget, isCrateTarget = false) {
         if(event) { event.preventDefault(); event.stopPropagation(); }
         
         if (State.globalUserRole !== 'manager' && State.globalUserRole !== 'admin') { 
@@ -544,7 +569,7 @@ export class GlobalInventoryManager {
         
         popover.innerHTML = `
             <input type="number" id="inlineTargetInput" value="${currentTarget}" style="width:70px; padding:4px; font-size:12px; background:#111; border:1px solid var(--panel-border); color:white; outline:none; border-radius:2px;">
-            <button class="btn btn-primary" style="padding:4px 8px; font-size:12px;" onclick="GlobalInventoryManager.commitTarget('${UIManager.escapeHtml(itemName).replace(/'/g, "\\'")}', document.getElementById('inlineTargetInput').value)">✓</button>
+            <button class="btn btn-primary" style="padding:4px 8px; font-size:12px;" onclick="GlobalInventoryManager.commitTarget('${UIManager.escapeHtml(itemName).replace(/'/g, "\\'")}', document.getElementById('inlineTargetInput').value, ${isCrateTarget})">✓</button>
         `;
         td.appendChild(popover);
         
@@ -553,7 +578,7 @@ export class GlobalInventoryManager {
         inputEl.select();
         inputEl.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
-                GlobalInventoryManager.commitTarget(itemName, e.target.value);
+                GlobalInventoryManager.commitTarget(itemName, e.target.value, isCrateTarget);
             }
         });
         
@@ -568,7 +593,7 @@ export class GlobalInventoryManager {
         }, 10);
     }
 
-    static async commitTarget(itemName, targetValue) {
+    static async commitTarget(itemName, targetValue, isCrateTarget = false) {
         document.querySelectorAll('.inline-popover').forEach(el => el.remove());
         let target = parseInt(targetValue);
         if (isNaN(target) || target < 0) {
@@ -577,10 +602,15 @@ export class GlobalInventoryManager {
         }
 
         if (!State.globalItemSettings[itemName]) {
-            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0 };
+            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0, target_crates: 0 };
         }
 
-        State.globalItemSettings[itemName].target = target;
+        if (isCrateTarget) {
+            State.globalItemSettings[itemName].target_crates = target;
+        } else {
+            State.globalItemSettings[itemName].target = target;
+        }
+
         if (target > 0) {
             State.globalItemSettings[itemName].is_pinned = true;
         }
@@ -592,7 +622,8 @@ export class GlobalInventoryManager {
             item_name: itemName, 
             is_pinned: currentState.is_pinned, 
             priority: currentState.priority || 0,
-            target: target
+            target: currentState.target || 0,
+            target_crates: currentState.target_crates || 0
         });
 
         if (error) {
