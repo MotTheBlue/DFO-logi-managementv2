@@ -285,7 +285,7 @@ export class AuthManager {
                 State.globalUserRole = null;
                 if (loginBtn) loginBtn.style.display = 'flex';
                 if (logoutBtn) logoutBtn.style.display = 'none';
-                if (uploadBtn) uploadBtn.style.display = 'none';
+                if (uploadWrapper) uploadWrapper.style.display = 'none';
 
                 const userBadge = document.getElementById('userBadge');
                 if (userBadge) userBadge.style.display = 'none';
