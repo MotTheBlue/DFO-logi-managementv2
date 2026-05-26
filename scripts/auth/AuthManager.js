@@ -121,9 +121,6 @@ export class AuthManager {
                     const globalInventoryCard = document.getElementById('globalInventoryCard');
                     if (globalInventoryCard) globalInventoryCard.style.display = 'none';
                     
-                    const crateSettingsCard = document.getElementById('crateSettingsCard');
-                    if (crateSettingsCard) crateSettingsCard.style.display = 'none';
-
                     const stockpileDatabaseCard = document.getElementById('stockpileDatabaseCard');
                     if (stockpileDatabaseCard) stockpileDatabaseCard.style.display = 'none';
 
@@ -250,12 +247,8 @@ export class AuthManager {
                 }
 
                 const giCard = document.getElementById('globalInventoryCard');
-                const csCard = document.getElementById('crateSettingsCard');
                 if (giCard) {
                     giCard.style.display = hasManagerAccess ? 'flex' : 'none';
-                }
-                if (csCard) {
-                    csCard.style.display = hasManagerAccess ? 'flex' : 'none';
                 }
                 
                 const accountStatusSection = document.getElementById('accountStatusSection');
@@ -305,9 +298,6 @@ export class AuthManager {
                 const globalInventoryCard = document.getElementById('globalInventoryCard');
                 if (globalInventoryCard) globalInventoryCard.style.display = 'none';
                 
-                const crateSettingsCard = document.getElementById('crateSettingsCard');
-                if (crateSettingsCard) crateSettingsCard.style.display = 'none';
-
                 const stockpileDatabaseCard = document.getElementById('stockpileDatabaseCard');
                 if (stockpileDatabaseCard) stockpileDatabaseCard.style.display = 'none';
 

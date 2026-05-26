@@ -158,6 +158,7 @@
                         <input type="text" id="searchItemsInput" class="search-input"
                             placeholder="Search by item name..." oninput="filterItemsConfig()" style="flex:1;">
                         <button class="btn btn-primary" onclick="fetchItemsConfig()">🔄 Refresh</button>
+                        <button class="btn btn-success" id="saveAllItemsBtn" onclick="saveAllItemsConfig()">💾 Save All</button>
                     </div>
                 </div>
 
@@ -165,9 +166,9 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>Item Name</th>
-                                <th style="width: 150px;">Crate Amount</th>
-                                <th style="width: 150px; text-align: right;">Actions</th>
+                                <th onclick="actionSortItemsConfig('name')" style="cursor: pointer;">Item Name <span id="sortIconItemsName"></span></th>
+                                <th style="width: 150px;">Icon URL</th>
+                                <th onclick="actionSortItemsConfig('crate')" style="width: 150px; cursor: pointer;">Crate Amount <span id="sortIconItemsCrate"></span></th>
                             </tr>
                         </thead>
                         <tbody id="itemsTableBody">

@@ -5,7 +5,6 @@ import { Settings } from '../core/Settings.js';
 
 export class GlobalInventoryManager {
     static globalItems = [];
-    static currentCrateSort = { column: 'name', direction: 'asc' };
     static currentSort = { column: 'qty', direction: 'desc' };
 
     static computeGlobalInventory() {
@@ -85,7 +84,6 @@ export class GlobalInventoryManager {
         // Convert map to array
         this.globalItems = Object.values(itemMap);
         this.renderAll();
-        this.renderCrateSettings();
     }
 
     static applyFilters() {
@@ -610,173 +608,5 @@ export class GlobalInventoryManager {
 
         this.renderGlobalTable();
         this.renderPinnedItems();
-    }
-
-    static renderCrateSettings() {
-        const tbody = document.getElementById('crateSettingsBody');
-        if (!tbody) return;
-
-        let searchTerm = "";
-        let searchInput = document.getElementById('searchCrateItem');
-        if (searchInput) searchTerm = searchInput.value.toLowerCase();
-
-        // Gather all known items
-        let allItems = new Set();
-        this.globalItems.forEach(item => allItems.add(item.name));
-        Object.keys(State.globalItemSettings).forEach(name => allItems.add(name));
-        Object.keys(State.globalItemsConfig).forEach(name => allItems.add(name));
-
-        let itemsArray = Array.from(allItems);
-
-        itemsArray.sort((a, b) => {
-            let valA, valB;
-            if (this.currentCrateSort.column === 'name') {
-                valA = a.toLowerCase();
-                valB = b.toLowerCase();
-            } else if (this.currentCrateSort.column === 'crate') {
-                valA = State.globalItemsConfig[a] || 1;
-                valB = State.globalItemsConfig[b] || 1;
-            }
-            if (valA < valB) return this.currentCrateSort.direction === 'asc' ? -1 : 1;
-            if (valA > valB) return this.currentCrateSort.direction === 'asc' ? 1 : -1;
-            // secondary sort by name if crate amounts are equal
-            if (this.currentCrateSort.column === 'crate') {
-                return a.toLowerCase().localeCompare(b.toLowerCase());
-            }
-            return 0;
-        });
-
-        // Update sort icons
-        let iconName = document.getElementById('crateSortIconName');
-        let iconCrate = document.getElementById('crateSortIconCrate');
-        if (iconName) iconName.innerText = this.currentCrateSort.column === 'name' ? (this.currentCrateSort.direction === 'asc' ? '▲' : '▼') : '';
-        if (iconCrate) iconCrate.innerText = this.currentCrateSort.column === 'crate' ? (this.currentCrateSort.direction === 'asc' ? '▲' : '▼') : '';
-
-        let showOnlyCrates = document.getElementById('filterShowOnlyCrates')?.checked;
-
-        let filtered = itemsArray.filter(name => {
-            if (searchTerm !== "" && !name.toLowerCase().includes(searchTerm)) {
-                return false;
-            }
-            if (showOnlyCrates) {
-                let hasCrate = State.globalItemsConfig[name] && State.globalItemsConfig[name] > 1;
-                if (!hasCrate) return false;
-            }
-            return true;
-        });
-
-        if (filtered.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: var(--text-secondary); padding: 15px;">No items found.</td></tr>`;
-            return;
-        }
-
-        let html = '';
-        filtered.forEach(name => {
-            let crateCount = State.globalItemsConfig[name] || 1;
-            let iconUrl = State.globalItemSettings[name]?.item_icon || "";
-            
-            html += `
-            <tr style="border-bottom: 1px solid var(--panel-border);">
-                <td style="color: var(--text-primary); font-weight: 500; padding: 10px; width: 50%;">
-                    ${UIManager.escapeHtml(name)}
-                </td>
-                <td style="text-align: center; padding: 10px; width: 25%;">
-                    <input type="text" id="icon_input_${encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_')}" value="${UIManager.escapeHtml(iconUrl)}" placeholder="Icon URL"
-                        oninput="GlobalInventoryManager.actionUpdateIconLocal('${UIManager.escapeHtml(name).replace(/'/g, "\\'")}', this.value)"
-                        style="width: 120px; padding: 4px; background: #111; color: white; border: 1px solid var(--panel-border); border-radius: 2px;">
-                </td>
-                <td style="text-align: right; padding: 10px; width: 25%;">
-                    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
-                        <input type="number" id="crate_input_${encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_')}" value="${crateCount}" min="1" 
-                            oninput="GlobalInventoryManager.actionUpdateCrateLocal('${UIManager.escapeHtml(name).replace(/'/g, "\\'")}', this.value)"
-                            style="width: 60px; padding: 4px; background: #111; color: white; border: 1px solid var(--panel-border); border-radius: 2px; text-align: center;">
-                    </div>
-                </td>
-            </tr>`;
-        });
-
-        tbody.innerHTML = html;
-    }
-
-    static actionSortCrate(column) {
-        if (this.currentCrateSort.column === column) {
-            this.currentCrateSort.direction = this.currentCrateSort.direction === 'asc' ? 'desc' : 'asc';
-        } else {
-            this.currentCrateSort.column = column;
-            this.currentCrateSort.direction = 'asc';
-        }
-        this.renderCrateSettings();
-    }
-
-    static actionUpdateIconLocal(itemName, value) {
-        if (!State.globalItemSettings[itemName]) {
-            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0 };
-        }
-        State.globalItemSettings[itemName].item_icon = value.trim();
-        if (!State.dirtyItems) State.dirtyItems = new Set();
-        State.dirtyItems.add(itemName);
-    }
-
-    static actionUpdateCrateLocal(itemName, value) {
-        let newVal = parseInt(value, 10);
-        if (isNaN(newVal) || newVal < 1) newVal = 1;
-        State.globalItemsConfig[itemName] = newVal;
-        if (!State.dirtyItems) State.dirtyItems = new Set();
-        State.dirtyItems.add(itemName);
-    }
-
-    static async actionSaveAllCrateSettings(event) {
-        if(event) { event.preventDefault(); event.stopPropagation(); }
-        
-        if (State.globalUserRole !== 'manager' && State.globalUserRole !== 'admin') { 
-            UIManager.showToast("Only managers can change crate settings.", "error"); 
-            return; 
-        }
-
-        if (!State.dirtyItems || State.dirtyItems.size === 0) {
-            UIManager.showToast("No changes to save.", "info");
-            return;
-        }
-
-        const btnElem = document.getElementById('saveAllCrateSettingsBtn');
-        let originalHtml = "";
-        if (btnElem) {
-            originalHtml = btnElem.innerHTML;
-            btnElem.innerHTML = "⏳ Saving...";
-            btnElem.disabled = true;
-        }
-
-        const rowsToSave = [];
-        for (let itemName of State.dirtyItems) {
-            let crateCount = State.globalItemsConfig[itemName] || 1;
-            let currentState = State.globalItemSettings[itemName] || { is_pinned: false, priority: 0, target: 0 };
-            
-            rowsToSave.push({
-                item_name: itemName,
-                crate_amount: crateCount,
-                item_icon: currentState.item_icon || null,
-                is_pinned: currentState.is_pinned || false,
-                priority: currentState.priority || 0,
-                target: currentState.target || 0
-            });
-        }
-
-        const { error } = await supabaseClient.from('item_settings').upsert(rowsToSave, { onConflict: 'item_name' });
-
-        if (btnElem) {
-            btnElem.innerHTML = originalHtml;
-            btnElem.disabled = false;
-        }
-        
-        if (error) {
-            console.error("Error saving crate settings:", error);
-            UIManager.showToast("Failed to save crate settings.", "error");
-        } else {
-            UIManager.showToast(`Saved settings for ${rowsToSave.length} items.`, "success");
-            State.dirtyItems.clear();
-            
-            // Recompute inventory with new crate logic
-            this.computeGlobalInventory();
-        }
     }
 }

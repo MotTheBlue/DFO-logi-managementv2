@@ -91,6 +91,7 @@ async function handleSessionState(isLoggedIn) {
                 fetchDiscordConfig();
                 fetchStockpiles();
                 fetchTemplates();
+                fetchItemsConfig();
                 
             } else {
                 unauthorizedMsg.style.display = 'block';
@@ -146,6 +147,7 @@ function renderTable(data) {
         return;
     }
 
+    let html = '';
     data.forEach(user => {
         let role = user.access_level || 'recruit';
         let badgeClass = 'badge-basic';
@@ -196,8 +198,9 @@ function renderTable(data) {
                 <button class="btn btn-danger" style="padding: 6px 12px;" onclick="actionDeleteUser('${escapedId}')">🗑️ Remove</button>
             </td>
         </tr>`;
-        tbody.innerHTML += row;
+        html += row;
     });
+    tbody.innerHTML = html;
 }
 
 function filterUsers() {
@@ -374,6 +377,7 @@ function renderStockpilesTable(data, uMap = {}) {
         return;
     }
 
+    let html = '';
     data.forEach(sp => {
         let escapedName = escapeHtml(sp.name);
         let escapedDisplayName = escapeHtml(sp.display_name || '');
@@ -407,8 +411,9 @@ function renderStockpilesTable(data, uMap = {}) {
                 <button class="btn btn-danger" style="padding: 6px 12px;" onclick="actionDeleteStockpile('${sp.id}', '${escapedName}')">🗑️ Remove</button>
             </td>
         </tr>`;
-        tbody.innerHTML += row;
+        html += row;
     });
+    tbody.innerHTML = html;
 }
 
 function filterStockpiles() {
@@ -480,6 +485,7 @@ function renderTemplatesTable(data) {
         return;
     }
 
+    let html = '';
     data.forEach(t => {
         let escapedType = escapeHtml(t.type);
         let itemsStr = Array.isArray(t.items) ? t.items.join(', ') : 'None';
@@ -494,8 +500,9 @@ function renderTemplatesTable(data) {
                 <button class="btn btn-danger" style="padding: 6px 12px;" onclick="actionDeleteTemplate('${escapedType}')">🗑️ Remove</button>
             </td>
         </tr>`;
-        tbody.innerHTML += row;
+        html += row;
     });
+    tbody.innerHTML = html;
 }
 
 function filterTemplates() {
@@ -595,3 +602,157 @@ function escapeHtml(text) {
     if (!text) return "";
     return text.toString().replace(/"/g, "&quot;").replace(/'/g, "&#039;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
+
+// --- Item Config / Crate Amounts Logic ---
+let dirtyItemsConfig = new Set();
+let currentItemsConfigSort = { column: 'name', direction: 'asc' };
+
+async function fetchItemsConfig() {
+    const { data, error } = await supabaseClient
+        .from('item_settings')
+        .select('*')
+        .order('item_name', { ascending: true });
+
+    if (error) {
+        showToast("Error fetching item configuration: " + error.message, "error");
+        return;
+    }
+
+    itemsConfigData = data || [];
+    dirtyItemsConfig.clear();
+    filterItemsConfig(); // Re-apply sort/filter when data is fetched
+}
+
+function renderItemsConfigTable(data) {
+    const tbody = document.getElementById('itemsTableBody');
+    tbody.innerHTML = '';
+
+    if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 30px; color: var(--text-secondary);">No items found.</td></tr>';
+        return;
+    }
+
+    let html = '';
+    data.forEach(item => {
+        let escapedName = escapeHtml(item.item_name);
+        let escapedIcon = escapeHtml(item.item_icon || '');
+        let crateAmount = item.crate_amount || 1;
+
+        let row = `<tr>
+            <td style="font-weight: 500;">${escapedName}</td>
+            <td>
+                <input type="text" class="search-input" value="${escapedIcon}" placeholder="Icon URL"
+                    oninput="actionUpdateItemConfigLocal('${escapedName.replace(/'/g, "\\'")}', 'icon', this.value)"
+                    style="width: 100%; padding: 4px; box-sizing: border-box;">
+            </td>
+            <td>
+                <input type="number" class="search-input" value="${crateAmount}" min="1"
+                    oninput="actionUpdateItemConfigLocal('${escapedName.replace(/'/g, "\\'")}', 'crate', this.value)"
+                    style="width: 100%; padding: 4px; box-sizing: border-box; text-align: center;">
+            </td>
+        </tr>`;
+        html += row;
+    });
+    tbody.innerHTML = html;
+}
+
+function filterItemsConfig() {
+    const search = document.getElementById('searchItemsInput').value.toLowerCase();
+    let filtered = itemsConfigData.filter(i => i.item_name.toLowerCase().includes(search));
+    
+    filtered.sort((a, b) => {
+        let valA, valB;
+        if (currentItemsConfigSort.column === 'name') {
+            valA = a.item_name.toLowerCase();
+            valB = b.item_name.toLowerCase();
+        } else if (currentItemsConfigSort.column === 'crate') {
+            valA = a.crate_amount || 1;
+            valB = b.crate_amount || 1;
+        }
+        
+        if (valA < valB) return currentItemsConfigSort.direction === 'asc' ? -1 : 1;
+        if (valA > valB) return currentItemsConfigSort.direction === 'asc' ? 1 : -1;
+        
+        if (currentItemsConfigSort.column === 'crate') {
+            return a.item_name.toLowerCase().localeCompare(b.item_name.toLowerCase());
+        }
+        return 0;
+    });
+
+    let iconName = document.getElementById('sortIconItemsName');
+    let iconCrate = document.getElementById('sortIconItemsCrate');
+    if (iconName) iconName.innerText = currentItemsConfigSort.column === 'name' ? (currentItemsConfigSort.direction === 'asc' ? '▲' : '▼') : '';
+    if (iconCrate) iconCrate.innerText = currentItemsConfigSort.column === 'crate' ? (currentItemsConfigSort.direction === 'asc' ? '▲' : '▼') : '';
+
+    renderItemsConfigTable(filtered);
+}
+
+function actionSortItemsConfig(column) {
+    if (currentItemsConfigSort.column === column) {
+        currentItemsConfigSort.direction = currentItemsConfigSort.direction === 'asc' ? 'desc' : 'asc';
+    } else {
+        currentItemsConfigSort.column = column;
+        currentItemsConfigSort.direction = 'asc';
+    }
+    filterItemsConfig();
+}
+
+function actionUpdateItemConfigLocal(itemName, type, value) {
+    let item = itemsConfigData.find(i => i.item_name === itemName);
+    if (!item) return;
+
+    if (type === 'icon') {
+        item.item_icon = value.trim();
+    } else if (type === 'crate') {
+        let val = parseInt(value, 10);
+        item.crate_amount = (isNaN(val) || val < 1) ? 1 : val;
+    }
+
+    dirtyItemsConfig.add(itemName);
+}
+
+async function saveAllItemsConfig() {
+    if (dirtyItemsConfig.size === 0) {
+        showToast("No changes to save.", "info");
+        return;
+    }
+
+    const btnElem = document.getElementById('saveAllItemsBtn');
+    let originalHtml = "";
+    if (btnElem) {
+        originalHtml = btnElem.innerHTML;
+        btnElem.innerHTML = "⏳ Saving...";
+        btnElem.disabled = true;
+    }
+
+    let updates = [];
+    dirtyItemsConfig.forEach(itemName => {
+        let item = itemsConfigData.find(i => i.item_name === itemName);
+        if (item) {
+            updates.push({
+                item_name: item.item_name,
+                crate_amount: item.crate_amount,
+                item_icon: item.item_icon || null,
+                priority: item.priority || 0,
+                target: item.target || 0,
+                is_pinned: item.is_pinned || false
+            });
+        }
+    });
+
+    const { error } = await supabaseClient.from('item_settings').upsert(updates, { onConflict: 'item_name' });
+
+    if (btnElem) {
+        btnElem.innerHTML = originalHtml;
+        btnElem.disabled = false;
+    }
+
+    if (error) {
+        console.error("Error saving item config:", error);
+        showToast("Failed to save item config.", "error");
+    } else {
+        showToast(`Successfully updated ${updates.length} items.`, "success");
+        dirtyItemsConfig.clear();
+    }
+}
+
