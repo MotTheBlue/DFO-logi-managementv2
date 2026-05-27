@@ -183,6 +183,25 @@ window.toggleTutorial = (id) => {
     }
 };
 
+// Close info bubbles when clicking outside
+document.addEventListener('click', (e) => {
+    const tutorials = ['stockpileTutorial', 'facilityTutorial', 'regimentTutorial', 'crateTutorial', 'uploadTutorial'];
+    const isInsideBubble = tutorials.some(tId => {
+        const el = document.getElementById(tId);
+        return el && el.contains(e.target);
+    });
+    const isToggleBtn = e.target.closest && (
+        e.target.closest('#uploadTutorialBtn') ||
+        e.target.closest('[onclick*="toggleTutorial"]')
+    );
+    if (!isInsideBubble && !isToggleBtn) {
+        tutorials.forEach(tId => {
+            const tEl = document.getElementById(tId);
+            if (tEl) tEl.style.display = 'none';
+        });
+    }
+});
+
 window.toggleManagerMenu = () => { const el = document.getElementById('managerMenuDropdown'); if(el) el.style.display = el.style.display === 'none' ? 'flex' : 'none'; };
 
 window.actionToggleHiddenFromModal = (e) => StockpileManager.actionToggleHiddenFromModal(e);

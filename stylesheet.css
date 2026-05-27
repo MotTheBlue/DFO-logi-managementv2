@@ -186,6 +186,41 @@ tr.pinned-row td:first-child { border-left: 4px solid var(--warning); }
     box-shadow: 0 4px 6px rgba(0,0,0,0.3); border: 1px solid var(--panel-border);
 }
 
+/* Custom SVG Checkboxes */
+.svg-checkbox-wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1;
+}
+.svg-checkbox-wrapper input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+.svg-checkbox-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    transition: color 0.15s;
+}
+.svg-checkbox-wrapper:hover .svg-checkbox-icon { color: var(--accent); }
+.svg-checkbox-wrapper input:checked ~ .svg-checkbox-icon { color: var(--accent); }
+.svg-checkbox-icon .icon-unchecked { display: block; }
+.svg-checkbox-icon .icon-checked   { display: none; }
+.svg-checkbox-wrapper input:checked ~ .svg-checkbox-icon .icon-unchecked { display: none; }
+.svg-checkbox-wrapper input:checked ~ .svg-checkbox-icon .icon-checked   { display: block; }
+
 /* Menus */
 .dropdown { position: relative; display: inline-block; }
 .dropbtn { background: none; border: none; font-size: 20px; cursor: pointer; padding: 0 10px; font-weight: bold; color: var(--text-secondary); }
@@ -438,25 +473,76 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
     100% { transform: scale(1); }
 }
 
-/* Upload Tutorial Bubble Arrow */
-#uploadTutorial::before {
-    content: '';
+/* Info Bubble */
+.info-bubble {
+    display: none;
     position: absolute;
-    bottom: 100%;
-    left: 19px;
-    transform: translateX(-50%);
-    border-width: 8px;
-    border-style: solid;
-    border-color: transparent transparent var(--panel-border) transparent;
+    top: 50%;
+    left: calc(100% + 12px);
+    transform: translateY(-50%);
+    z-index: 1000;
+    width: 280px;
+    margin: 0;
+    background: rgba(24, 26, 28, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--panel-border);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
+    padding: 15px;
+    border-radius: 8px;
 }
 
-#uploadTutorial::after {
+/* Info Bubble Arrow */
+.info-bubble::before {
     content: '';
     position: absolute;
-    bottom: 100%;
-    left: 19px;
-    transform: translateX(-50%);
+    right: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    border-width: 8px;
+    border-style: solid;
+    border-color: transparent var(--panel-border) transparent transparent;
+}
+
+.info-bubble::after {
+    content: '';
+    position: absolute;
+    right: 100%;
+    top: 50%;
+    transform: translateY(-50%);
     border-width: 7px;
     border-style: solid;
+    border-color: transparent rgba(24, 26, 28, 0.85) transparent transparent;
+}
+
+/* Upload tutorial: opens below and to the left */
+.info-bubble-down-left {
+    top: calc(100% + 12px);
+    left: auto;
+    right: 0;
+    transform: none;
+}
+.info-bubble-down-left::before {
+    right: 14px;
+    top: auto;
+    bottom: 100%;
+    transform: none;
+    border-color: transparent transparent var(--panel-border) transparent;
+}
+.info-bubble-down-left::after {
+    right: 15px;
+    top: auto;
+    bottom: 100%;
+    transform: none;
     border-color: transparent transparent rgba(24, 26, 28, 0.85) transparent;
+}
+
+/* Generic Custom Tooltip */
+.hover-tooltip { position: relative; }
+.hover-tooltip[data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute; bottom: calc(100% + 4px); right: 0; margin-bottom: 0;
+    background-color: var(--bg-dark); color: #fff; padding: 8px 12px; border-radius: 6px;
+    font-size: 12px; white-space: nowrap; z-index: 9999; pointer-events: none;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3); border: 1px solid var(--panel-border);
 }

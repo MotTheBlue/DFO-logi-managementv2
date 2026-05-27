@@ -218,11 +218,8 @@ export class DashboardManager {
             if (searchPOI && !sp.poi.toLowerCase().includes(searchPOI)) return false;
             if (searchName && !(sp.name.toLowerCase().includes(searchName) || (sp.display_name && sp.display_name.toLowerCase().includes(searchName)))) return false;
 
-            const inv = State.globalInventories[sp.id] || [];
-            let hasTargets = inv.some(i => parseInt(i.target_crates) > 0);
-            if (!hasTargets) return false;
-
             if (searchItem) {
+                const inv = State.globalInventories[sp.id] || [];
                 const hasSearchedItem = inv.some(i => i.name.toLowerCase().includes(searchItem));
                 if (!hasSearchedItem) return false;
             }
@@ -239,15 +236,23 @@ export class DashboardManager {
 
         const renderCard = (sp, hexSafe) => {
             let inv = InventoryManager.aggregateInventory(State.globalInventories[sp.id] || []);
-            let targetItems = inv.filter(i => parseInt(i.target_crates) > 0);
             
-            targetItems.sort((a, b) => {
-                let aPrio = State.globalItemSettings[a.name]?.priority || 0;
-                let bPrio = State.globalItemSettings[b.name]?.priority || 0;
-                let sortAPrio = aPrio === 0 ? 99 : aPrio;
-                let sortBPrio = bPrio === 0 ? 99 : bPrio;
-                if (sortAPrio !== sortBPrio) return sortAPrio - sortBPrio;
-                return String(a.name).localeCompare(String(b.name));
+            // Show ALL items, sorted: items with targets first (by target desc), then by qty desc
+            let allItems = inv.filter(i => parseInt(i.qty) > 0 || parseInt(i.target) > 0 || parseInt(i.target_crates) > 0);
+            
+            allItems.sort((a, b) => {
+                let aBaseName = a.name.toLowerCase().endsWith('(crate)') ? a.name.slice(0, -7).trim() : a.name.toLowerCase().endsWith('crate') ? a.name.slice(0, -5).trim() : a.name;
+                let bBaseName = b.name.toLowerCase().endsWith('(crate)') ? b.name.slice(0, -7).trim() : b.name.toLowerCase().endsWith('crate') ? b.name.slice(0, -5).trim() : b.name;
+                let aIsCrate = aBaseName !== a.name;
+                let bIsCrate = bBaseName !== b.name;
+                let aTarget = aIsCrate ? (parseInt(a.target_crates) || 0) : (parseInt(a.target) || 0);
+                let bTarget = bIsCrate ? (parseInt(b.target_crates) || 0) : (parseInt(b.target) || 0);
+                // Targets first
+                if ((aTarget > 0) !== (bTarget > 0)) return bTarget > 0 ? 1 : -1;
+                // Both have targets: sort by target desc
+                if (aTarget > 0 && bTarget > 0 && aTarget !== bTarget) return bTarget - aTarget;
+                // Then by qty desc
+                return (parseInt(b.qty) || 0) - (parseInt(a.qty) || 0);
             });
             
             let cardClass = sp.is_facility ? "goal-card goal-card-facility" : "goal-card";
@@ -259,37 +264,54 @@ export class DashboardManager {
             let cardHtml = `<div class="${cardClass} draggable-card" ${dragAttr} data-type="card" data-id="${sp.id}" data-parent-hex="${hexSafe}">
                 <h3><span style="color:${pinIconColor}; margin-right:5px;">📌</span> ${displayName} <span style="font-size:12px; color:#64748b; margin-left:5px;">(${UIManager.escapeHtml(sp.poi)})</span></h3>`;
             
-            targetItems.forEach(item => {
-                let q = parseInt(item.cratedQty) || 0;
-                let t = parseInt(item.target_crates);
-                let statusClass = q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under';
-                let prio = State.globalItemSettings[item.name]?.priority || 0;
-                let pClass = prio > 0 ? `priority-${prio}` : '';
-                let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
+            allItems.forEach(item => {
+                let q = parseInt(item.qty) || 0;
                 
-                let iconHtml = State.globalItemSettings[item.name]?.item_icon 
-                    ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[item.name].item_icon)}" referrerpolicy="no-referrer" style="width: 16px; height: 16px; object-fit: contain; vertical-align: middle; margin-right: 6px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
-                    : '';
+                let baseName = item.name;
+                let lower = baseName.toLowerCase();
+                if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+                else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+                let isCrate = baseName !== item.name;
+                
+                let t = isCrate ? (parseInt(item.target_crates) || 0) : (parseInt(item.target) || 0);
+                
+                let statusClass = t > 0 ? (q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under') : '';
+                let rawIconSrc = State.globalItemSettings[item.name]?.item_icon || State.globalItemSettings[baseName]?.item_icon;
+                let iconHtml = '';
+                if (rawIconSrc) {
+                    let escapedSrc = UIManager.escapeHtml(rawIconSrc);
+                    let crateOverlayHtml = isCrate ? `<img src="IconFilterCrates.png" style="position:absolute; bottom:-4px; right:-4px; width:12px; height:12px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8));">` : '';
+                    iconHtml = `<div style="position:relative; display:inline-block; margin-right:6px; width:16px; height:16px; vertical-align:middle;">
+                                    <img src="${escapedSrc}" referrerpolicy="no-referrer" style="width:100%; height:100%; object-fit:contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">
+                                    ${crateOverlayHtml}
+                                </div>`;
+                }
 
-                let breakdown = '';
-                if (item.qty > 0 || t > 0) {
-                    let cm = State.globalItemsConfig[item.name] || 1;
+                let tooltipContent = '';
+                if (isCrate && (q > 0 || t > 0)) {
+                    let cm = State.globalItemsConfig[item.name] || State.globalItemsConfig[baseName] || 1;
                     let totalTarget = t * cm;
+                    let totalQty = item.qty * cm;
                     if (totalTarget > 0) {
-                        breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.qty.toLocaleString()} / ${totalTarget.toLocaleString()} Total</div>`;
-                    } else if (item.qty > 0) {
-                        breakdown = `<div style="color:#94a3b8; font-size:11px; margin-top:2px;">${item.qty.toLocaleString()} Total</div>`;
+                        tooltipContent = `data-tooltip="${totalQty.toLocaleString()} / ${totalTarget.toLocaleString()} Total"`;
+                    } else if (totalQty > 0) {
+                        tooltipContent = `data-tooltip="${totalQty.toLocaleString()} Total"`;
                     }
                 }
 
-                cardHtml += `<div class="goal-item ${prio > 0 ? `has-priority ${pClass}-border` : ''}">
+                let qtyHtml = t > 0
+                    ? `<span class="goal-text ${statusClass}">${q} / ${t}</span>`
+                    : `<span style="color: white; font-weight: 600;">${q.toLocaleString()}</span>`;
+
+                cardHtml += `<div class="goal-item">
                     <div style="display:flex; flex-direction:column; flex:1;">
                         <span style="color: white; display:flex; align-items:center;">
-                            ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${iconHtml}${UIManager.escapeHtml(item.name)}
+                            ${iconHtml}${UIManager.escapeHtml(item.name)}
                         </span>
-                        ${breakdown}
                     </div>
-                    <span class="goal-text ${statusClass}">${q} / ${t}</span>
+                    <div class="${isCrate ? 'hover-tooltip' : ''}" style="display:flex; flex-direction:column; align-items:flex-end; ${isCrate ? 'cursor:help;' : ''}" ${tooltipContent}>
+                        ${qtyHtml}
+                    </div>
                 </div>`;
             });
             cardHtml += `</div>`;
@@ -336,7 +358,7 @@ export class DashboardManager {
                 
                 html += `<div class="goals-hex-group draggable-hex" ${dragAttr} data-type="hex" data-hex="${hexSafe}">
                     <div class="${headerClass}" onclick="toggleGoalsHex('goals-hex-${hexSafe}')">
-                        <h3 style="display:flex; align-items:center; gap:8px; margin:0;">${UIManager.escapeHtml(hex)} <span style="font-size:13px; color:#64748b; font-weight:normal;">(${count} goals)</span></h3> 
+                        <h3 style="display:flex; align-items:center; gap:8px; margin:0;">${UIManager.escapeHtml(hex)} <span style="font-size:13px; color:#64748b; font-weight:normal;">(${count} pinned)</span></h3> 
                         <span id="goals-icon-${hexSafe}" style="font-size:12px;">▼</span>
                     </div>
                     <div id="goals-hex-${hexSafe}" class="goals-hex-content">`;

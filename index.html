@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
     <title>DFO | Logi Management</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="stylesheet.css">
@@ -58,8 +59,7 @@
                     </svg>
                     Upload CSV
                 </button>
-                <div id="uploadTutorial" class="card"
-                    style="display: none; position: absolute; top: calc(100% + 12px); left: 0; z-index: 1000; width: 280px; margin: 0; background: rgba(24, 26, 28, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--panel-border); box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6); padding: 15px; border-radius: 8px;">
+                <div id="uploadTutorial" class="card info-bubble info-bubble-down-left">
                     <h3 style="color: var(--accent); margin-top: 0; font-size: 15px; margin-bottom: 8px;">CSV Upload
                         Process</h3>
                     <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0 0 8px 0;">
@@ -130,14 +130,41 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <div style="display: flex; align-items: center; gap: 15px;">
                     <h2 style="margin: 0;">Stockpile Database</h2>
-                    <button class="btn-icon" onclick="toggleTutorial('stockpileTutorial')" title="Toggle Info">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10" />
-                            <path d="M12 16v-4" />
-                            <path d="M12 8h.01" />
-                        </svg>
-                    </button>
+                    <div style="position: relative; display: inline-flex;">
+                        <button class="btn-icon" onclick="toggleTutorial('stockpileTutorial')" title="Toggle Info">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10" />
+                                <path d="M12 16v-4" />
+                                <path d="M12 8h.01" />
+                            </svg>
+                        </button>
+                        <div id="stockpileTutorial" class="card info-bubble">
+                            <h3 style="margin-top: 0; display: flex; align-items: center; gap: 8px;">
+                                Stockpile Database Info
+                            </h3>
+                            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
+                                This database tracks all standard regiment stockpiles across the map.
+                            </p>
+                            <ul
+                                style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; padding-left: 20px; margin-top: 0;">
+                                <li><strong>Copying:</strong> Click the copy icon in a stockpile to copy its access code. Only
+                                    available to authorized users.</li>
+                                <li><strong>Renaming:</strong> Done by clicking on stockpile name, managers can set a custom display
+                                    name for easier identification (Note that this renaming is purely cosmetic, for example DFO-1 is
+                                    uploaded but is renamed to DFO-ABC users need to copy reserve stockpile named DFO-1 to update this
+                                    stockpile).</li>
+                                <li><strong>Edit Scode:</strong> Edit the assigned stockpile code, change only if something is
+                                    really broke, else just delete stockpile and add again.</li>
+                                <li><strong>Setting Targets:</strong> Use the Add Targets button in a stockpile to set acquisition
+                                    goals. These will appear globally.</li>
+                                <li><strong>Restrictions:</strong> Stockpiles can be restricted to only managers and admins for privacy.
+                                </li>
+                                <li><strong>Search:</strong> Use the filters above to quickly find specific stockpiles by Hex, POI, or
+                                    contents.</li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
                 <div style="display: flex; gap: 10px;">
                     <button class="btn btn-secondary" onclick="DatabaseManager.fetchDatabase()"
@@ -212,32 +239,6 @@
                 </table>
             </div>
         </div>
-        <div id="stockpileTutorial" class="card"
-            style="display: none; width: 300px; min-width: 300px; flex-shrink: 0; border: 1px solid var(--panel-border); margin-top: 0; background: #222;">
-            <h3 style="margin-top: 0; display: flex; align-items: center; gap: 8px;">
-                Stockpile Database Info
-            </h3>
-            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
-                This database tracks all standard regiment stockpiles across the map.
-            </p>
-            <ul
-                style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; padding-left: 20px; margin-top: 0;">
-                <li><strong>Copying:</strong> Click the copy icon in a stockpile to copy its access code. Only
-                    available to authorized users.</li>
-                <li><strong>Renaming:</strong> Done by clicking on stockpile name, managers can set a custom display
-                    name for easier identification (Note that this renaming is purely cosmetic, for example DFO-1 is
-                    uploaded but is renamed to DFO-ABC users need to copy reserve stockpile named DFO-1 to update this
-                    stockpile).</li>
-                <li><strong>Edit Scode:</strong> Edit the assigned stockpile code, change only if something is
-                    really broke, else just delete stockpile and add again.</li>
-                <li><strong>Setting Targets:</strong> Use the Add Targets button in a stockpile to set acquisition
-                    goals. These will appear globally.</li>
-                <li><strong>Restrictions:</strong> Stockpiles can be restricted to only managers and admins for privacy.
-                </li>
-                <li><strong>Search:</strong> Use the filters above to quickly find specific stockpiles by Hex, POI, or
-                    contents.</li>
-            </ul>
-        </div>
     </div>
 
     <div id="facilityDatabaseCard" style="display:none; margin-top: 20px; gap: 20px; align-items: flex-start;">
@@ -245,14 +246,31 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <div style="display: flex; align-items: center; gap: 15px;">
                     <h2 style="color: var(--success); margin: 0;">Facility Database</h2>
-                    <button class="btn-icon" onclick="toggleTutorial('facilityTutorial')" title="Toggle Info">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10" />
-                            <path d="M12 16v-4" />
-                            <path d="M12 8h.01" />
-                        </svg>
-                    </button>
+                    <div style="position: relative; display: inline-flex;">
+                        <button class="btn-icon" onclick="toggleTutorial('facilityTutorial')" title="Toggle Info">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10" />
+                                <path d="M12 16v-4" />
+                                <path d="M12 8h.01" />
+                            </svg>
+                        </button>
+                        <div id="facilityTutorial" class="card info-bubble">
+                            <h3 style="color: var(--success); margin-top: 0; display: flex; align-items: center; gap: 8px;">
+                                Facility Database Info
+                            </h3>
+                            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
+                                This database tracks player-built facility stockpiles and production centers.
+                            </p>
+                            <ul
+                                style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; padding-left: 20px; margin-top: 0;">
+                                <li><strong>Integration:</strong> Facility inventory is aggregated along with regular stockpiles in the
+                                    Regiment Stockpile.</li>
+                                <li><strong>Maintenance:</strong> Keep track of material requirements and production output easily.</li>
+                                <li>Facility entries behave just like standard stockpiles and can be pinned or restricted.</li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
                 <div style="display: flex; gap: 10px;">
                     <button class="btn btn-secondary" onclick="DatabaseManager.fetchDatabase()"
@@ -318,22 +336,6 @@
             </div>
             </table>
         </div>
-        <div id="facilityTutorial" class="card"
-            style="display: none; width: 300px; min-width: 300px; flex-shrink: 0; border: 1px solid var(--panel-border); margin-top: 0; background: #112211;">
-            <h3 style="color: var(--success); margin-top: 0; display: flex; align-items: center; gap: 8px;">
-                Facility Database Info
-            </h3>
-            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
-                This database tracks player-built facility stockpiles and production centers.
-            </p>
-            <ul
-                style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; padding-left: 20px; margin-top: 0;">
-                <li><strong>Integration:</strong> Facility inventory is aggregated along with regular stockpiles in the
-                    Regiment Stockpile.</li>
-                <li><strong>Maintenance:</strong> Keep track of material requirements and production output easily.</li>
-                <li>Facility entries behave just like standard stockpiles and can be pinned or restricted.</li>
-            </ul>
-        </div>
     </div>
 
     <div id="globalInventoryCard" style="display:none; margin-top: 20px; gap: 20px; align-items: flex-start;">
@@ -341,14 +343,35 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <div style="display: flex; align-items: center; gap: 15px;">
                     <h2 style="color: #3b82f6; margin: 0;">Regiment Stockpile</h2>
-                    <button class="btn-icon" onclick="toggleTutorial('regimentTutorial')" title="Toggle Info">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10" />
-                            <path d="M12 16v-4" />
-                            <path d="M12 8h.01" />
-                        </svg>
-                    </button>
+                    <div style="position: relative; display: inline-flex;">
+                        <button class="btn-icon" onclick="toggleTutorial('regimentTutorial')" title="Toggle Info">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10" />
+                                <path d="M12 16v-4" />
+                                <path d="M12 8h.01" />
+                            </svg>
+                        </button>
+                        <div id="regimentTutorial" class="card info-bubble">
+                            <h3 style="color: var(--accent); margin-top: 0; display: flex; align-items: center; gap: 8px;">
+                                Regiment Stockpile Info
+                            </h3>
+                            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
+                                This panel aggregates item totals across all your uploaded stockpiles and facilities.
+                            </p>
+                            <ul
+                                style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; padding-left: 20px; margin-top: 0;">
+                                <li><strong>Pin:</strong> Adds the item to your quick-access pinned list. This option is used to
+                                    track items without target or priority set.</li>
+                                <li><strong>Target:</strong> Set a goal amount for this item. Progress will be tracked across all
+                                    stockpiles.</li>
+                                <li><strong>Priority:</strong> Assign a manual priority level from 1 (Highest) to 5 (Lowest).</li>
+                                <li><strong>Dynamic Priority:</strong> Automatically decreases priority as you get closer to the target
+                                    amount.</li>
+                                <li><strong>Note:</strong> Targets and items with priority are automatically pinned</li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
                 <div style="display: flex; gap: 15px; align-items: center;">
                     <span style="font-size: 13px; color: var(--text-secondary);">Aggregated totals across all known
@@ -368,12 +391,21 @@
                 <input type="text" id="searchGlobalItem" placeholder="Filter by Item Name..."
                     style="flex: 1; min-width: 200px;">
 
-                <label style="color: white; font-size: 13px; display: flex; align-items: center; gap: 5px;">
-                    <input type="checkbox" id="filterGlobalPinned" onchange="GlobalInventoryManager.renderAll()"> Pinned
+                <label class="svg-checkbox-wrapper">
+                    <input type="checkbox" id="filterGlobalPinned" onchange="GlobalInventoryManager.renderAll()">
+                    <span class="svg-checkbox-icon">
+                        <svg class="icon-unchecked" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+                        <svg class="icon-checked" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
+                    </span>
+                    Pinned
                 </label>
-                <label style="color: white; font-size: 13px; display: flex; align-items: center; gap: 5px;">
-                    <input type="checkbox" id="filterGlobalTarget" onchange="GlobalInventoryManager.renderAll()"> Has
-                    Target
+                <label class="svg-checkbox-wrapper">
+                    <input type="checkbox" id="filterGlobalCratesOnly" onchange="GlobalInventoryManager.renderAll()">
+                    <span class="svg-checkbox-icon">
+                        <svg class="icon-unchecked" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+                        <svg class="icon-checked" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
+                    </span>
+                    Crates Only
                 </label>
                 <select id="filterGlobalPriority" onchange="GlobalInventoryManager.renderAll()"
                     style="background: #111; color: white; border: 1px solid var(--panel-border); padding: 6px; border-radius: 2px;">
@@ -386,11 +418,15 @@
                     <option value="0">No Priority (0)</option>
                 </select>
                 <div style="border-left: 1px solid var(--panel-border); height: 24px; margin: 0 5px;"></div>
-                <label
-                    style="color: var(--accent); font-size: 13px; display: flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600;"
+                <label class="svg-checkbox-wrapper" style="color: var(--accent); font-weight: 600;"
                     title="Automatically adjust priority based on target progress">
                     <input type="checkbox" id="toggleDynamicPriority"
-                        onchange="GlobalInventoryManager.toggleDynamicPriority(this)"> Dynamic Priority
+                        onchange="GlobalInventoryManager.toggleDynamicPriority(this)">
+                    <span class="svg-checkbox-icon">
+                        <svg class="icon-unchecked" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+                        <svg class="icon-checked" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
+                    </span>
+                    Dynamic Priority
                 </label>
             </div>
 
@@ -401,10 +437,10 @@
                         <tr>
                             <th onclick="GlobalInventoryManager.actionSort('name')" style="cursor:pointer; width: 35%;">
                                 Item Name <span id="sort-global-name" class="sort-icon"></span></th>
-                            <th onclick="GlobalInventoryManager.actionSort('crates')" style="cursor:pointer; width: 25%;">
-                                Total Crates <span id="sort-global-crates" class="sort-icon"></span></th>
-                            <th onclick="GlobalInventoryManager.actionSort('qty')" style="cursor:pointer; width: 20%;">
-                                Total Quantity <span id="sort-global-qty" class="sort-icon"></span></th>
+                            <th onclick="GlobalInventoryManager.actionSort('qty')" style="cursor:pointer; width: 25%;">
+                                Quantity <span id="sort-global-qty" class="sort-icon"></span></th>
+                            <th onclick="GlobalInventoryManager.actionSort('target')" style="cursor:pointer; width: 20%;">
+                                Target <span id="sort-global-target" class="sort-icon"></span></th>
                             <th style="width: 20%; text-align: right;">Actions</th>
                         </tr>
                     </thead>
@@ -417,26 +453,6 @@
                     </tbody>
                 </table>
             </div>
-        </div>
-        <div id="regimentTutorial" class="card"
-            style="display: none; width: 300px; min-width: 300px; flex-shrink: 0; border: 1px solid var(--panel-border); margin-top: 0; background: #111122;">
-            <h3 style="color: var(--accent); margin-top: 0; display: flex; align-items: center; gap: 8px;">
-                Regiment Stockpile Info
-            </h3>
-            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
-                This panel aggregates item totals across all your uploaded stockpiles and facilities.
-            </p>
-            <ul
-                style="font-size: 13px; color: var(--text-secondary); line-height: 1.6; padding-left: 20px; margin-top: 0;">
-                <li><strong>Pin:</strong> Adds the item to your quick-access pinned list. This option is used to
-                    track items without target or priority set.</li>
-                <li><strong>Target:</strong> Set a goal amount for this item. Progress will be tracked across all
-                    stockpiles.</li>
-                <li><strong>Priority:</strong> Assign a manual priority level from 1 (Highest) to 5 (Lowest).</li>
-                <li><strong>Dynamic Priority:</strong> Automatically decreases priority as you get closer to the target
-                    amount.</li>
-                <li><strong>Note:</strong> Targets and items with priority are automatically pinned</li>
-            </ul>
         </div>
     </div>
 
@@ -502,8 +518,7 @@
                                 </svg>
                                 Delete Stockpile
                             </button>
-                            <label
-                                style="display: flex; align-items: center; gap: 8px; color: white; cursor: pointer; font-size: 13px;">
+                            <label class="svg-checkbox-wrapper" style="color: white;">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                                     stroke-linejoin="round" class="lucide lucide-eye-off">
@@ -516,6 +531,10 @@
                                 </svg>
                                 <input type="checkbox" id="modalHiddenToggle"
                                     onchange="actionToggleHiddenFromModal(event)">
+                                <span class="svg-checkbox-icon">
+                                    <svg class="icon-unchecked" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+                                    <svg class="icon-checked" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
+                                </span>
                                 Restrict to Managers
                             </label>
                         </div>
@@ -524,7 +543,7 @@
                 </div>
                 <span class="close" onclick="document.getElementById('invModal').style.display='none'">&times;</span>
             </div>
-            <div id="modalSortHeaders"></div>
+            <div id="modalSortHeaders" style="position: relative; z-index: 2; background: var(--panel-bg);"></div>
             <div id="modalBody" class="modal-body-scroll" style="margin-top: 0;"></div>
 
             <div id="massTargetBtnContainer"
