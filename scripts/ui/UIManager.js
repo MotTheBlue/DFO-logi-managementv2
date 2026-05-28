@@ -6,6 +6,42 @@ export class UIManager {
         return text.replace(/"/g, "&quot;").replace(/'/g, "&#039;");
     }
 
+    static getItemIconHtml(itemName, size = 20) {
+        if (!itemName) return '';
+        let baseName = String(itemName).trim();
+        let lower = baseName.toLowerCase();
+        let isCrate = false;
+        
+        if (lower.endsWith("(crate)")) {
+            baseName = baseName.substring(0, baseName.length - 7).trim();
+            isCrate = true;
+        } else if (lower.endsWith("crate")) {
+            baseName = baseName.substring(0, baseName.length - 5).trim();
+            isCrate = true;
+        }
+
+        let rawIconSrc = State.globalItemData?.[lower] || State.globalItemData?.[baseName.toLowerCase()];
+        if (!rawIconSrc) {
+            rawIconSrc = State.globalItemSettings?.[itemName]?.item_icon || State.globalItemSettings?.[baseName]?.item_icon;
+        }
+
+        if (!rawIconSrc) return '';
+
+        if (!rawIconSrc.startsWith('http') && !rawIconSrc.startsWith('source/')) {
+            rawIconSrc = 'source/' + rawIconSrc;
+        }
+
+        let escapedSrc = this.escapeHtml(rawIconSrc);
+        let overlaySize = size === 20 ? 14 : 12;
+        let marginRight = size === 20 ? 8 : 6;
+        let crateOverlayHtml = isCrate ? `<img src="IconFilterCrates.png" style="position:absolute; bottom:-4px; right:-4px; width:${overlaySize}px; height:${overlaySize}px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8));">` : '';
+        
+        return `<div style="position:relative; display:inline-block; margin-right:${marginRight}px; width:${size}px; height:${size}px; vertical-align:middle;">
+                    <img src="${escapedSrc}" referrerpolicy="no-referrer" style="width:100%; height:100%; object-fit:contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">
+                    ${crateOverlayHtml}
+                </div>`;
+    }
+
     static initClocks() {
         const ceuEl = document.getElementById('clockCEU');
         const sydEl = document.getElementById('clockSYD');

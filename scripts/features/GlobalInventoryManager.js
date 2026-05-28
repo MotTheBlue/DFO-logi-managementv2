@@ -202,22 +202,7 @@ export class GlobalInventoryManager {
             let pClass = prio > 0 ? `priority-${prio}` : '';
             let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
             
-            let baseName = item.name;
-            let lower = baseName.toLowerCase();
-            if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
-            else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
-            let isCrate = baseName !== item.name;
-            
-            let rawIconSrc = State.globalItemSettings[item.name]?.item_icon || State.globalItemSettings[baseName]?.item_icon;
-            let iconHtml = '';
-            if (rawIconSrc) {
-                let escapedSrc = UIManager.escapeHtml(rawIconSrc);
-                let crateOverlayHtml = isCrate ? `<img src="IconFilterCrates.png" style="position:absolute; bottom:-4px; right:-4px; width:14px; height:14px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8));">` : '';
-                iconHtml = `<div style="position:relative; display:inline-block; margin-right:8px; width:20px; height:20px; vertical-align:middle;">
-                                <img src="${escapedSrc}" referrerpolicy="no-referrer" style="width:100%; height:100%; object-fit:contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">
-                                ${crateOverlayHtml}
-                            </div>`;
-            }
+            let iconHtml = UIManager.getItemIconHtml(item.name, 20);
             
             let rowStyle = prio > 0 ? `background-color: var(--prio-${prio}-bg);` : 
                            (isPinned ? 'background-color: #112211;' : '');
@@ -340,22 +325,7 @@ export class GlobalInventoryManager {
             let statusClass = target > 0 ? (totalQty >= target ? 'goal-met' : totalQty >= target * 0.5 ? 'goal-halfway' : 'goal-under') : '';
             let targetDisplay = target > 0 ? `<span class="goal-text ${statusClass}" style="margin-left: 8px; font-size: 14px;">/ ${target.toLocaleString()}</span>` : '';
 
-            let baseName = item.name;
-            let lower = baseName.toLowerCase();
-            if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
-            else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
-            let isCrate = baseName !== item.name;
-
-            let rawIconSrc = State.globalItemSettings[item.name]?.item_icon || State.globalItemSettings[baseName]?.item_icon;
-            let iconHtml = '';
-            if (rawIconSrc) {
-                let escapedSrc = UIManager.escapeHtml(rawIconSrc);
-                let crateOverlayHtml = isCrate ? `<img src="IconFilterCrates.png" style="position:absolute; bottom:-4px; right:-4px; width:14px; height:14px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8));">` : '';
-                iconHtml = `<div style="position:relative; display:inline-block; margin-right:8px; width:20px; height:20px; vertical-align:middle;">
-                                <img src="${escapedSrc}" referrerpolicy="no-referrer" style="width:100%; height:100%; object-fit:contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">
-                                ${crateOverlayHtml}
-                            </div>`;
-            }
+            let iconHtml = UIManager.getItemIconHtml(item.name, 20);
 
             html += `<div class="global-item-row draggable-global-card" ${dragAttr} data-name="${UIManager.escapeHtml(item.name)}" style="padding: 10px 14px; border-bottom: 1px solid var(--panel-border); background: ${prio > 0 ? `var(--prio-${prio}-bg)` : 'transparent'}; border-left: ${prio > 0 ? `3px solid var(--prio-${prio})` : 'none'};">
                 <details style="cursor: pointer; width: 100%;" name="globalAccordion" ontoggle="GlobalInventoryManager.handleAccordion(this)">

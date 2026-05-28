@@ -8,6 +8,7 @@ export class StateManager {
         this.globalTemplates = {};
         this.globalItemSettings = {};
         this.globalItemsConfig = {};
+        this.globalItemData = {};
         this.globalSettings = {};
         this.currentModalId = null;
         this.currentModalType = null;

@@ -276,16 +276,7 @@ export class DashboardManager {
                 let t = isCrate ? (parseInt(item.target_crates) || 0) : (parseInt(item.target) || 0);
                 
                 let statusClass = t > 0 ? (q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under') : '';
-                let rawIconSrc = State.globalItemSettings[item.name]?.item_icon || State.globalItemSettings[baseName]?.item_icon;
-                let iconHtml = '';
-                if (rawIconSrc) {
-                    let escapedSrc = UIManager.escapeHtml(rawIconSrc);
-                    let crateOverlayHtml = isCrate ? `<img src="IconFilterCrates.png" style="position:absolute; bottom:-4px; right:-4px; width:12px; height:12px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8));">` : '';
-                    iconHtml = `<div style="position:relative; display:inline-block; margin-right:6px; width:16px; height:16px; vertical-align:middle;">
-                                    <img src="${escapedSrc}" referrerpolicy="no-referrer" style="width:100%; height:100%; object-fit:contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">
-                                    ${crateOverlayHtml}
-                                </div>`;
-                }
+                let iconHtml = UIManager.getItemIconHtml(item.name, 16);
 
                 let tooltipContent = '';
                 if (isCrate && (q > 0 || t > 0)) {

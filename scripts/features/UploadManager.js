@@ -187,9 +187,7 @@ export class UploadManager {
         
         let html = '';
         items.forEach(i => {
-            let iconHtml = State.globalItemSettings[i.name]?.item_icon 
-                ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[i.name].item_icon)}" referrerpolicy="no-referrer" style="width: 16px; height: 16px; object-fit: contain; vertical-align: middle; margin-right: 6px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
-                : '';
+            let iconHtml = UIManager.getItemIconHtml(i.name, 16);
 
             html += `<tr style="border-bottom: 1px solid var(--panel-border);">
                 <td style="padding: 10px; font-weight: 500; color: white; width: 70%; display: flex; align-items: center;">${iconHtml}${UIManager.escapeHtml(i.name)}</td>
@@ -272,12 +270,16 @@ export class UploadManager {
             let existingInv = State.globalInventories[existingSp.id] || [];
             let newInv = parsedItems.map(pItem => {
                 let eItem = existingInv.find(e => e.name === pItem.name);
-                return { name: pItem.name, qty: pItem.qty, target: eItem ? eItem.target : "0" };
+                let t = eItem && eItem.target !== undefined ? eItem.target : "0";
+                let tc = eItem && eItem.target_crates !== undefined ? eItem.target_crates : "0";
+                return { name: pItem.name, qty: pItem.qty, target: t, target_crates: tc };
             });
             
             existingInv.forEach(eItem => {
-                if (eItem.target !== "0" && !newInv.find(n => n.name === eItem.name)) {
-                    newInv.push({ name: eItem.name, qty: "0", target: eItem.target });
+                let t = eItem.target !== undefined ? eItem.target : "0";
+                let tc = eItem.target_crates !== undefined ? eItem.target_crates : "0";
+                if ((t !== "0" || tc !== "0") && !newInv.find(n => n.name === eItem.name)) {
+                    newInv.push({ name: eItem.name, qty: "0", target: t, target_crates: tc });
                 }
             });
             

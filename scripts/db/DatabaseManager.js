@@ -37,6 +37,16 @@ export class DatabaseManager {
             });
         }
 
+        const { data: iconData } = await supabaseClient.from('item_data').select('*');
+        if (iconData) {
+            State.globalItemData = {};
+            iconData.forEach(item => {
+                if (item.icon_name) {
+                    State.globalItemData[item.icon_name.toLowerCase()] = item.icon_source;
+                }
+            });
+        }
+
         const { data: gData } = await supabaseClient.from('global_settings').select('*');
         if (gData) {
             State.globalSettings = {};

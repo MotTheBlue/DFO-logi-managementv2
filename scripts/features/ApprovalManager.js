@@ -145,9 +145,7 @@ export class ApprovalManager {
         let hasRegular = false;
 
         (sp.inventory || []).forEach(item => {
-            let iconHtml = State.globalItemSettings[item.name]?.item_icon 
-                ? `<img src="${UIManager.escapeHtml(State.globalItemSettings[item.name].item_icon)}" referrerpolicy="no-referrer" style="width: 16px; height: 16px; object-fit: contain; vertical-align: middle; margin-right: 6px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">` 
-                : '';
+            let iconHtml = UIManager.getItemIconHtml(item.name, 16);
             if (item.qty > 0) {
                 presentHtml += `<li style="display:flex; align-items:center; margin-bottom: 2px;">${iconHtml}<strong>${UIManager.escapeHtml(item.name)}</strong>: <span style="margin-left: 4px;">${item.qty}</span></li>`;
                 hasPresent = true;
@@ -215,15 +213,33 @@ export class ApprovalManager {
         };
 
         const { data: existingMatches } = await supabaseClient.from('stockpiles')
-            .select('id')
+            .select('id, inventory')
             .eq('name', sp.name)
             .eq('hex', sp.hex)
             .eq('poi', sp.poi)
             .eq('type', sp.type);
 
         if (existingMatches && existingMatches.length > 0) {
+            let existingInv = existingMatches[0].inventory || [];
+            let newSpInv = newSp.inventory || [];
+            
+            let mergedInv = newSpInv.map(pItem => {
+                let eItem = existingInv.find(e => e.name === pItem.name);
+                let t = eItem && eItem.target !== undefined ? eItem.target : "0";
+                let tc = eItem && eItem.target_crates !== undefined ? eItem.target_crates : "0";
+                return { name: pItem.name, qty: pItem.qty, target: t, target_crates: tc };
+            });
+            
+            existingInv.forEach(eItem => {
+                let t = eItem.target !== undefined ? eItem.target : "0";
+                let tc = eItem.target_crates !== undefined ? eItem.target_crates : "0";
+                if ((t !== "0" || tc !== "0") && !mergedInv.find(n => n.name === eItem.name)) {
+                    mergedInv.push({ name: eItem.name, qty: "0", target: t, target_crates: tc });
+                }
+            });
+
             const { error: updErr } = await supabaseClient.from('stockpiles').update({
-                inventory: newSp.inventory,
+                inventory: mergedInv,
                 updated_by: newSp.uploader,
                 last_modified: new Date().toISOString()
             }).eq('id', existingMatches[0].id);

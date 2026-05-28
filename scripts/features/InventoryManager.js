@@ -251,16 +251,7 @@ export class InventoryManager {
                 targetBtnHtml = `<button class="btn-icon" onclick="InventoryManager.inlineEditTarget(this, '${id}', '${safeNameArg}', '${targetValue}', ${isCrate})" style="margin-left:12px; padding:4px 8px; font-size:11px;" title="Set Target"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="m16 17 2 2 4-4"/><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></svg></button>`;
             }
             
-            let rawIconSrc = State.globalItemSettings[item.name]?.item_icon || State.globalItemSettings[baseName]?.item_icon;
-            let iconHtml = '';
-            if (rawIconSrc) {
-                let escapedSrc = UIManager.escapeHtml(rawIconSrc);
-                let crateOverlayHtml = isCrate ? `<img src="IconFilterCrates.png" style="position:absolute; bottom:-4px; right:-4px; width:14px; height:14px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8));">` : '';
-                iconHtml = `<div style="position:relative; display:inline-block; margin-right:8px; width:20px; height:20px; vertical-align:middle;">
-                                <img src="${escapedSrc}" referrerpolicy="no-referrer" style="width:100%; height:100%; object-fit:contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));">
-                                ${crateOverlayHtml}
-                            </div>`;
-            }
+            let iconHtml = UIManager.getItemIconHtml(item.name, 20);
 
             html += `<tr class="data-row" style="border-bottom: 1px solid #333;">
                 <td style="padding: 10px;">
