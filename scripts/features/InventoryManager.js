@@ -104,8 +104,12 @@ export class InventoryManager {
             }
         }
 
+        headerActions.style.flexDirection = 'column';
+        headerActions.style.alignItems = 'flex-start';
+        headerActions.style.gap = '8px';
+
         headerActions.innerHTML = `
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; width:100%; flex-wrap:wrap;">
                 ${pinBtn}
                 ${copyScodeBtn}
                 ${managerSettingsMenu}

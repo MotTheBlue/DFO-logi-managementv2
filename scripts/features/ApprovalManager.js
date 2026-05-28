@@ -225,16 +225,16 @@ export class ApprovalManager {
             
             let mergedInv = newSpInv.map(pItem => {
                 let eItem = existingInv.find(e => e.name === pItem.name);
-                let t = eItem && eItem.target !== undefined ? eItem.target : "0";
-                let tc = eItem && eItem.target_crates !== undefined ? eItem.target_crates : "0";
+                let t = eItem && eItem.target !== undefined ? parseInt(eItem.target) || 0 : 0;
+                let tc = eItem && eItem.target_crates !== undefined ? parseInt(eItem.target_crates) || 0 : 0;
                 return { name: pItem.name, qty: pItem.qty, target: t, target_crates: tc };
             });
             
             existingInv.forEach(eItem => {
-                let t = eItem.target !== undefined ? eItem.target : "0";
-                let tc = eItem.target_crates !== undefined ? eItem.target_crates : "0";
-                if ((t !== "0" || tc !== "0") && !mergedInv.find(n => n.name === eItem.name)) {
-                    mergedInv.push({ name: eItem.name, qty: "0", target: t, target_crates: tc });
+                let t = eItem.target !== undefined ? parseInt(eItem.target) || 0 : 0;
+                let tc = eItem.target_crates !== undefined ? parseInt(eItem.target_crates) || 0 : 0;
+                if ((t > 0 || tc > 0) && !mergedInv.find(n => n.name === eItem.name)) {
+                    mergedInv.push({ name: eItem.name, qty: 0, target: t, target_crates: tc });
                 }
             });
 
