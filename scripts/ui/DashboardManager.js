@@ -237,8 +237,8 @@ export class DashboardManager {
         const renderCard = (sp, hexSafe) => {
             let inv = InventoryManager.aggregateInventory(State.globalInventories[sp.id] || []);
             
-            // Show ALL items, sorted: items with targets first (by target desc), then by qty desc
-            let allItems = inv.filter(i => parseInt(i.qty) > 0 || parseInt(i.target) > 0 || parseInt(i.target_crates) > 0);
+            // Show ONLY items with targets
+            let allItems = inv.filter(i => parseInt(i.target) > 0 || parseInt(i.target_crates) > 0);
                    allItems.sort((a, b) => {
                 let aBaseName = a.name.toLowerCase().endsWith('(crate)') ? a.name.slice(0, -7).trim() : a.name.toLowerCase().endsWith('crate') ? a.name.slice(0, -5).trim() : a.name;
                 let bBaseName = b.name.toLowerCase().endsWith('(crate)') ? b.name.slice(0, -7).trim() : b.name.toLowerCase().endsWith('crate') ? b.name.slice(0, -5).trim() : b.name;

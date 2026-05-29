@@ -192,7 +192,7 @@ export class InventoryManager {
         ];
 
 
-        let sortHtml = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 5px; padding: 5px 10px; flex-wrap: wrap; gap: 6px;">
+        let sortHtml = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 5px; flex-wrap: wrap; gap: 6px;">
             <div style="display:flex; gap: 4px; flex-wrap: wrap; align-items:center;">`;
         filters.forEach(f => {
             let active = this.currentCategoryFilter === f.id;
@@ -203,7 +203,7 @@ export class InventoryManager {
         });
         sortHtml += `</div>
             <button class="btn-icon" onclick="InventoryManager.toggleShowCrates('${id}')" title="Show Crates Only">
-                <img src="source/IconFilterCrates.png" style="width: 16px; height: 16px; opacity: ${this.showCrates ? '1' : '0.4'}; display:block;" />
+                <img src="IconFilterCrates.png" style="width: 16px; height: 16px; opacity: ${this.showCrates ? '1' : '0.4'}; display:block;" />
             </button>
         </div>
         <table style="width: 100%; border-collapse: collapse;">
