@@ -9,6 +9,13 @@ export class InventoryManager {
     static markedMissingItems = new Set();
     static hasShownTargetToast = false;
     static showCrates = false;
+    static currentCategoryFilter = 'All';
+
+    static setCategoryFilter(filterId, stockpileId) {
+        this.currentCategoryFilter = filterId;
+        let sp = State.globalStockpiles.find(s => s.id === stockpileId);
+        if (sp) this.openInventory(stockpileId, sp.name, sp.type);
+    }
 
     static aggregateInventory(rawInv) {
         let itemMap = {};
@@ -170,15 +177,34 @@ export class InventoryManager {
             return 0;
         });
 
-        let sortHtml = `<div style="display:flex; justify-content:flex-end; margin-bottom: 5px; padding-right: 10px;">
-            <label class="svg-checkbox-wrapper">
-                <input type="checkbox" id="modalShowCratesToggle" onchange="InventoryManager.toggleShowCrates('${id}')" ${this.showCrates ? 'checked' : ''}>
-                <span class="svg-checkbox-icon">
-                    <svg class="icon-unchecked" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
-                    <svg class="icon-checked" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
-                </span>
-                Show Crates Only
-            </label>
+        const filters = [
+            { id: 'All', icon: 'IconFilterAll.png', match: ['All'], tooltip: 'All' },
+            { id: 'SmallWeapons', icon: 'IconFilterSmallWeapons.png', match: ['SmallArms'], tooltip: 'Small Arms' },
+            { id: 'HeavyWeapons', icon: 'IconFilterHeavyWeapons.png', match: ['HeavyArms'], tooltip: 'Heavy Arms' },
+            { id: 'HeavyAmmunition', icon: 'IconFilterHeavyAmmunition.png', match: ['HeavyAmmo'], tooltip: 'Heavy Ammunition' },
+            { id: 'Utility', icon: 'IconFilterUtility.png', match: ['Utility'], tooltip: 'Utility' },
+            { id: 'Medical', icon: 'IconFilterMedical.png', match: ['Medical'], tooltip: 'Medical' },
+            { id: 'Resource', icon: 'IconFilterResource.png', match: ['Resource', 'Supplies'], tooltip: 'Resources & Supplies' },
+            { id: 'Uniforms', icon: 'IconFilterUniforms.png', match: ['Uniforms'], tooltip: 'Uniforms' },
+            { id: 'Vehicles', icon: 'IconFilterVehicle.png', match: ['Vehicle'], tooltip: 'Vehicles' },
+            { id: 'Shippables', icon: 'IconFilterShippables.png', match: ['Shippables'], tooltip: 'Shippables' },
+            { id: 'Aircraft', icon: 'IconFilterAircraft.png', match: ['Parts'], tooltip: 'Aircraft & Parts' }
+        ];
+
+
+        let sortHtml = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 5px; padding: 5px 10px; flex-wrap: wrap; gap: 6px;">
+            <div style="display:flex; gap: 4px; flex-wrap: wrap; align-items:center;">`;
+        filters.forEach(f => {
+            let active = this.currentCategoryFilter === f.id;
+            let opacity = active ? '1' : '0.4';
+            sortHtml += `<button class="btn-icon" onclick="InventoryManager.setCategoryFilter('${f.id}', '${id}')" title="${f.tooltip}">
+                <img src="source/filter_menu/${f.icon}" style="width: 16px; height: 16px; opacity: ${opacity}; display:block;" />
+            </button>`;
+        });
+        sortHtml += `</div>
+            <button class="btn-icon" onclick="InventoryManager.toggleShowCrates('${id}')" title="Show Crates Only">
+                <img src="source/IconFilterCrates.png" style="width: 16px; height: 16px; opacity: ${this.showCrates ? '1' : '0.4'}; display:block;" />
+            </button>
         </div>
         <table style="width: 100%; border-collapse: collapse;">
             <thead>
@@ -200,8 +226,28 @@ export class InventoryManager {
         html += `<table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
             <tbody>`;
 
+        let currentMatchList = filters.find(f => f.id === this.currentCategoryFilter)?.match || [];
+
         sortedInv.forEach(item => {
-            if (searchTerm !== "" && !item.name.toLowerCase().includes(searchTerm)) return;
+            if (this.currentCategoryFilter !== 'All') {
+                let baseNameLower = item.name.toLowerCase();
+                if (baseNameLower.endsWith(" (crate)")) baseNameLower = baseNameLower.substring(0, baseNameLower.length - 8).trim();
+                else if (baseNameLower.endsWith("(crate)")) baseNameLower = baseNameLower.substring(0, baseNameLower.length - 7).trim();
+                else if (baseNameLower.endsWith("crate")) baseNameLower = baseNameLower.substring(0, baseNameLower.length - 5).trim();
+                
+                // Try codename key first, then display name key
+                let cat = State.globalItemCategory[baseNameLower];
+                if (!cat) {
+                    // item.name might be a codename — try looking up display name then re-key
+                    let displayName = (State.globalCodenameToName[baseNameLower] || '').toLowerCase();
+                    if (displayName) cat = State.globalItemCategory[displayName];
+                }
+                if (!cat) cat = 'Unknown';
+                if (!currentMatchList.includes(cat)) return;
+            }
+
+            let displayName = UIManager.getDisplayName(item.name);
+            if (searchTerm !== "" && !displayName.toLowerCase().includes(searchTerm)) return;
 
             let baseName = item.name;
             let lower = baseName.toLowerCase();
@@ -209,50 +255,68 @@ export class InventoryManager {
             else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
             
             let isCrate = baseName !== item.name;
+            let cm = State.globalItemsConfig[item.name.toLowerCase()] || State.globalItemsConfig[baseName.toLowerCase()] || 1;
 
-            if (this.showCrates && !isCrate) return;
+            if (this.showCrates && !isCrate && cm <= 1) return;
 
             let q = parseInt(item.qty) || 0;
             let tc = parseInt(item.target_crates) || 0;
             let ti = parseInt(item.target) || 0;
             
-            let targetValue = isCrate ? tc : ti;
+            let displayQty, displayTarget;
+            let qtyTooltip = '';
+            let hoverClass = '';
+
+            if (this.showCrates) {
+                // Crates Only mode: display everything as crates
+                displayQty = isCrate ? q : Math.floor(q / cm);
+                displayTarget = isCrate ? tc : Math.round(ti / cm);
+                let totalQty = isCrate ? q * cm : q;
+                let totalTarget = isCrate ? tc * cm : ti;
+                qtyTooltip = `data-tooltip="${totalQty.toLocaleString()} Total${totalTarget > 0 ? ` / ${totalTarget.toLocaleString()} Target` : ''}"`;
+                hoverClass = 'hover-tooltip';
+            } else {
+                // Normal mode: display as stored
+                displayQty = q;
+                displayTarget = isCrate ? tc : ti;
+                
+                if (isCrate) {
+                    let totalQty = q * cm;
+                    let totalTarget = tc * cm;
+                    qtyTooltip = `data-tooltip="${totalQty.toLocaleString()} Total${totalTarget > 0 ? ` / ${totalTarget.toLocaleString()} Target` : ''}"`;
+                    hoverClass = 'hover-tooltip';
+                } else if (cm > 1) {
+                    let totalCrates = Math.floor(q / cm);
+                    let targetCrates = Math.round(ti / cm);
+                    qtyTooltip = `data-tooltip="${totalCrates.toLocaleString()} Crates${targetCrates > 0 ? ` / ${targetCrates.toLocaleString()} Target` : ''}"`;
+                    hoverClass = 'hover-tooltip';
+                }
+            }
             
-            if (q === 0 && targetValue === 0 && !item._isNewMarked) return;
+            if (q === 0 && displayTarget === 0 && !item._isNewMarked) return;
             
             let warningHtml = '';
-            if (q === 0 && targetValue === 0 && item._isNewMarked) {
+            if (q === 0 && displayTarget === 0 && item._isNewMarked) {
                 warningHtml = `<span title="Not making changes to target will discard record" style="margin-left: 8px; font-size:14px; cursor:help;">⚠️</span>`;
             }
             
             visibleCount++;
-            
-            let cm = State.globalItemsConfig[item.name] || State.globalItemsConfig[baseName] || 1;
-            let totalTarget = isCrate ? (tc * cm) : ti;
-            let totalQty = isCrate ? (q * cm) : q;
-            
-            let qtyTooltip = '';
-            let hoverClass = '';
-            if (isCrate) {
-                qtyTooltip = `data-tooltip="${totalQty.toLocaleString()} Total${totalTarget > 0 ? ` / ${totalTarget.toLocaleString()} Target` : ''}"`;
-                hoverClass = 'hover-tooltip';
-            }
 
             let statusClassTarget = '';
-            if (targetValue > 0) {
-                statusClassTarget = q >= targetValue ? 'goal-met' : q >= targetValue * 0.5 ? 'goal-halfway' : 'goal-under';
+            if (displayTarget > 0) {
+                statusClassTarget = displayQty >= displayTarget ? 'goal-met' : displayQty >= displayTarget * 0.5 ? 'goal-halfway' : 'goal-under';
             }
             
-            let qtyDisplay = `<span class="inv-qty ${statusClassTarget} ${hoverClass}" style="color: white; cursor: ${isCrate ? 'help' : 'default'}; border-bottom: ${isCrate ? '1px dotted #94a3b8' : 'none'};" ${qtyTooltip}>${q}</span>`;
-            if (targetValue > 0) {
-                qtyDisplay = `<span class="goal-text ${statusClassTarget} ${hoverClass}" style="cursor: ${isCrate ? 'help' : 'default'}; border-bottom: ${isCrate ? '1px dotted #94a3b8' : 'none'};" ${qtyTooltip}>${q} / ${targetValue}</span>`;
+            let qtyDisplay = `<span class="inv-qty ${statusClassTarget} ${hoverClass}" style="color: white; cursor: ${hoverClass ? 'help' : 'default'}; border-bottom: ${hoverClass ? '1px dotted #94a3b8' : 'none'};" ${qtyTooltip}>${displayQty.toLocaleString()}</span>`;
+            if (displayTarget > 0) {
+                qtyDisplay = `<span class="goal-text ${statusClassTarget} ${hoverClass}" style="cursor: ${hoverClass ? 'help' : 'default'}; border-bottom: ${hoverClass ? '1px dotted #94a3b8' : 'none'};" ${qtyTooltip}>${displayQty.toLocaleString()} / ${displayTarget.toLocaleString()}</span>`;
             }
             
             let safeName = UIManager.escapeHtml(item.name);
             let safeNameArg = safeName.replace(/'/g, "\\'");
             let targetBtnHtml = '';
             if (hasManagerAccess) {
-                targetBtnHtml = `<button class="btn-icon" onclick="InventoryManager.inlineEditTarget(this, '${id}', '${safeNameArg}', '${targetValue}', ${isCrate})" style="margin-left:12px; padding:4px 8px; font-size:11px;" title="Set Target"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="m16 17 2 2 4-4"/><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></svg></button>`;
+                targetBtnHtml = `<button class="btn-icon" onclick="InventoryManager.inlineEditTarget(this, '${id}', '${safeNameArg}', '${displayTarget}', ${this.showCrates || isCrate})" style="margin-left:12px; padding:4px 8px; font-size:11px;" title="Set Target"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="m16 17 2 2 4-4"/><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></svg></button>`;
             }
             
             let iconHtml = UIManager.getItemIconHtml(item.name, 20);
@@ -261,7 +325,7 @@ export class InventoryManager {
                 <td style="padding: 10px;">
                     <div style="display:flex; flex-direction:column;">
                         <span style="font-weight: 500; font-size: 15px; color: white; display: flex; align-items: center;">
-                            ${iconHtml}${UIManager.escapeHtml(item.name)}
+                            ${iconHtml}${UIManager.escapeHtml(UIManager.getDisplayName(item.name))}
                             ${warningHtml}
                         </span>
                     </div>
@@ -367,7 +431,11 @@ export class InventoryManager {
         
         let missingItems = allValidItems.filter(vItem => {
             let existing = currentInv.find(i => i.name === vItem);
-            return !existing || (parseInt(existing.qty) === 0 && parseInt(existing.target) === 0 && !existing._isNewMarked);
+            if (!existing) return true;
+            let eq = parseInt(existing.qty) || 0;
+            let et = parseInt(existing.target) || 0;
+            let etc = parseInt(existing.target_crates) || 0;
+            return eq === 0 && et === 0 && etc === 0 && !existing._isNewMarked;
         });
         
         this.renderTargetList(missingItems);
@@ -380,10 +448,12 @@ export class InventoryManager {
             html = "<em style='color:#64748b;'>All known items are already tracked in this stockpile!</em>";
         } else {
             itemsToRender.forEach((item, index) => {
+                let dispName = UIManager.getDisplayName(item);
                 let escapedItem = UIManager.escapeHtml(item);
                 let escapedItemArg = escapedItem.replace(/'/g, "\\'");
-                html += `<div class="target-row target-manager-item" data-name="${escapedItem}">
-                    <span>${escapedItem}</span>
+                let escapedDisp = UIManager.escapeHtml(dispName);
+                html += `<div class="target-row target-manager-item" data-name="${escapedItem}" data-display="${escapedDisp}">
+                    <span>${escapedDisp}</span>
                     <button class="btn-icon" onclick="toggleMarkMissingItem(this, '${escapedItemArg}')" style="font-size:18px; color:var(--accent);">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
                     </button>
@@ -410,7 +480,8 @@ export class InventoryManager {
         const rows = document.querySelectorAll('.target-manager-item');
         rows.forEach(row => {
             let name = row.getAttribute('data-name').toLowerCase();
-            if(name.includes(search)) row.style.display = 'flex';
+            let disp = row.getAttribute('data-display')?.toLowerCase() || "";
+            if(name.includes(search) || disp.includes(search)) row.style.display = 'flex';
             else row.style.display = 'none';
         });
     }
@@ -421,7 +492,7 @@ export class InventoryManager {
         this.markedMissingItems.forEach(itemName => {
             let existingItem = State.globalInventories[State.currentModalId].find(i => i.name === itemName);
             if (!existingItem) {
-                State.globalInventories[State.currentModalId].push({ name: itemName, qty: "0", target: "0", _isNewMarked: true });
+                State.globalInventories[State.currentModalId].push({ name: itemName, qty: "0", target: "0", target_crates: "0", _isNewMarked: true });
             } else {
                 existingItem._isNewMarked = true;
             }
@@ -446,7 +517,7 @@ export class InventoryManager {
                 let t = parseInt(i.target) || 0;
                 let tc = parseInt(i.target_crates) || 0;
                 if (t > 0 || tc > 0) hasActiveTarget = true;
-                return q > 0 || t > 0 || tc > 0;
+                return q > 0 || t > 0 || tc > 0 || i._isNewMarked;
             });
         }
         

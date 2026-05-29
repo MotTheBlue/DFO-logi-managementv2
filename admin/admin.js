@@ -609,9 +609,9 @@ let currentItemsConfigSort = { column: 'name', direction: 'asc' };
 
 async function fetchItemsConfig() {
     const { data, error } = await supabaseClient
-        .from('item_settings')
+        .from('item_data')
         .select('*')
-        .order('item_name', { ascending: true });
+        .order('name', { ascending: true });
 
     if (error) {
         showToast("Error fetching item configuration: " + error.message, "error");
@@ -634,20 +634,21 @@ function renderItemsConfigTable(data) {
 
     let html = '';
     data.forEach(item => {
-        let escapedName = escapeHtml(item.item_name);
-        let escapedIcon = escapeHtml(item.item_icon || '');
+        let escapedName = escapeHtml(item.name);
+        let escapedCodename = escapeHtml(item.codename);
+        let escapedIcon = escapeHtml(item.image || '');
         let crateAmount = item.crate_amount || 1;
 
         let row = `<tr>
-            <td style="font-weight: 500;">${escapedName}</td>
+            <td style="font-weight: 500;">${escapedName} <span style="font-size:11px; color:var(--text-secondary);">(${escapedCodename})</span></td>
             <td>
                 <input type="text" class="search-input" value="${escapedIcon}" placeholder="Icon URL"
-                    oninput="actionUpdateItemConfigLocal('${escapedName.replace(/'/g, "\\'")}', 'icon', this.value)"
+                    oninput="actionUpdateItemConfigLocal('${escapedCodename.replace(/'/g, "\\'")}', 'icon', this.value)"
                     style="width: 100%; padding: 4px; box-sizing: border-box;">
             </td>
             <td>
                 <input type="number" class="search-input" value="${crateAmount}" min="1"
-                    oninput="actionUpdateItemConfigLocal('${escapedName.replace(/'/g, "\\'")}', 'crate', this.value)"
+                    oninput="actionUpdateItemConfigLocal('${escapedCodename.replace(/'/g, "\\'")}', 'crate', this.value)"
                     style="width: 100%; padding: 4px; box-sizing: border-box; text-align: center;">
             </td>
         </tr>`;
@@ -658,13 +659,13 @@ function renderItemsConfigTable(data) {
 
 function filterItemsConfig() {
     const search = document.getElementById('searchItemsInput').value.toLowerCase();
-    let filtered = itemsConfigData.filter(i => i.item_name.toLowerCase().includes(search));
+    let filtered = itemsConfigData.filter(i => (i.name || "").toLowerCase().includes(search) || (i.codename || "").toLowerCase().includes(search));
     
     filtered.sort((a, b) => {
         let valA, valB;
         if (currentItemsConfigSort.column === 'name') {
-            valA = a.item_name.toLowerCase();
-            valB = b.item_name.toLowerCase();
+            valA = (a.name || "").toLowerCase();
+            valB = (b.name || "").toLowerCase();
         } else if (currentItemsConfigSort.column === 'crate') {
             valA = a.crate_amount || 1;
             valB = b.crate_amount || 1;
@@ -674,7 +675,7 @@ function filterItemsConfig() {
         if (valA > valB) return currentItemsConfigSort.direction === 'asc' ? 1 : -1;
         
         if (currentItemsConfigSort.column === 'crate') {
-            return a.item_name.toLowerCase().localeCompare(b.item_name.toLowerCase());
+            return (a.name || "").toLowerCase().localeCompare((b.name || "").toLowerCase());
         }
         return 0;
     });
@@ -697,18 +698,18 @@ function actionSortItemsConfig(column) {
     filterItemsConfig();
 }
 
-function actionUpdateItemConfigLocal(itemName, type, value) {
-    let item = itemsConfigData.find(i => i.item_name === itemName);
+function actionUpdateItemConfigLocal(codename, type, value) {
+    let item = itemsConfigData.find(i => i.codename === codename);
     if (!item) return;
 
     if (type === 'icon') {
-        item.item_icon = value.trim();
+        item.image = value.trim();
     } else if (type === 'crate') {
         let val = parseInt(value, 10);
         item.crate_amount = (isNaN(val) || val < 1) ? 1 : val;
     }
 
-    dirtyItemsConfig.add(itemName);
+    dirtyItemsConfig.add(codename);
 }
 
 async function saveAllItemsConfig() {
@@ -726,22 +727,20 @@ async function saveAllItemsConfig() {
     }
 
     let updates = [];
-    dirtyItemsConfig.forEach(itemName => {
-        let item = itemsConfigData.find(i => i.item_name === itemName);
+    dirtyItemsConfig.forEach(codename => {
+        let item = itemsConfigData.find(i => i.codename === codename);
         if (item) {
             updates.push({
-                item_name: item.item_name,
+                codename: item.codename,
+                name: item.name,
+                image: item.image || null,
                 crate_amount: item.crate_amount,
-                item_icon: item.item_icon || null,
-                priority: item.priority || 0,
-                target: item.target || 0,
-                target_crates: item.target_crates || 0,
-                is_pinned: item.is_pinned || false
+                ItemCategory: item.ItemCategory || null
             });
         }
     });
 
-    const { error } = await supabaseClient.from('item_settings').upsert(updates, { onConflict: 'item_name' });
+    const { error } = await supabaseClient.from('item_data').upsert(updates, { onConflict: 'codename' });
 
     if (btnElem) {
         btnElem.innerHTML = originalHtml;
@@ -750,7 +749,7 @@ async function saveAllItemsConfig() {
 
     if (error) {
         console.error("Error saving item config:", error);
-        showToast("Failed to save item config.", "error");
+        showToast("Failed to save item config: " + error.message, "error");
     } else {
         showToast(`Successfully updated ${updates.length} items.`, "success");
         dirtyItemsConfig.clear();

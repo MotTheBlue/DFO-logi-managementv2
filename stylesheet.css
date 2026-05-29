@@ -541,7 +541,7 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 .hover-tooltip { position: relative; }
 .hover-tooltip[data-tooltip]:hover::after {
     content: attr(data-tooltip);
-    position: absolute; bottom: calc(100% + 4px); right: 0; margin-bottom: 0;
+    position: absolute; top: calc(100% + 4px); right: 0; margin-top: 0;
     background-color: var(--bg-dark); color: #fff; padding: 8px 12px; border-radius: 6px;
     font-size: 12px; white-space: nowrap; z-index: 9999; pointer-events: none;
     box-shadow: 0 4px 6px rgba(0,0,0,0.3); border: 1px solid var(--panel-border);

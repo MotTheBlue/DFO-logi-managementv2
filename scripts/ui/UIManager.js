@@ -6,6 +6,38 @@ export class UIManager {
         return text.replace(/"/g, "&quot;").replace(/'/g, "&#039;");
     }
 
+    static getDisplayName(itemName) {
+        if (!itemName) return "";
+        let baseName = String(itemName).trim();
+        let lower = baseName.toLowerCase();
+        let isCrate = false;
+        
+        if (lower.endsWith("(crate)")) {
+            baseName = baseName.substring(0, baseName.length - 7).trim();
+            isCrate = true;
+        } else if (lower.endsWith("crate")) {
+            baseName = baseName.substring(0, baseName.length - 5).trim();
+            isCrate = true;
+        }
+        
+        let resolvedName = State.globalCodenameToName?.[baseName.toLowerCase()] || baseName;
+        return isCrate ? `${resolvedName} (Crate)` : resolvedName;
+    }
+
+    static getCodename(itemName) {
+        if (!itemName) return null;
+        let baseName = String(itemName).trim();
+        let lower = baseName.toLowerCase();
+        
+        if (lower.endsWith("(crate)")) {
+            baseName = baseName.substring(0, baseName.length - 7).trim();
+        } else if (lower.endsWith("crate")) {
+            baseName = baseName.substring(0, baseName.length - 5).trim();
+        }
+        
+        return State.globalNameToCodename?.[baseName.toLowerCase()] || baseName;
+    }
+
     static getItemIconHtml(itemName, size = 20) {
         if (!itemName) return '';
         let baseName = String(itemName).trim();

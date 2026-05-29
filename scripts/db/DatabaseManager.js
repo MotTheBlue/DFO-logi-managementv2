@@ -17,32 +17,56 @@ export class DatabaseManager {
             tData.forEach(t => { State.globalTemplates[t.type] = t.items; });
         }
 
-        const { data: sData } = await supabaseClient.from('item_settings').select('*');
-        State.dirtyItems = new Set();
-        if (sData) {
-            State.globalItemSettings = {};
-            State.globalItemsConfig = {};
-            sData.forEach(item => {
-                State.globalItemSettings[item.item_name] = {
-                    is_pinned: item.is_pinned,
-                    priority: item.priority || 0,
-                    target: item.target || 0,
-                    target_crates: item.target_crates || 0,
-                    is_dynamic: item.is_dynamic !== false,
-                    item_icon: item.item_icon || ""
-                };
+        const { data: iconData } = await supabaseClient.from('item_data').select('*');
+        State.globalItemData = {};
+        State.globalItemCategory = {};
+        State.globalItemsConfig = {};
+        State.globalNameToCodename = {};
+        State.globalCodenameToName = {};
+        if (iconData) {
+            iconData.forEach(item => {
+                const lowerName = item.name ? item.name.toLowerCase() : "";
+                const lowerCode = item.codename ? item.codename.toLowerCase() : "";
+                
+                if (item.name) {
+                    State.globalItemData[lowerName] = item.image;
+                    State.globalNameToCodename[lowerName] = item.codename;
+                    if (item.ItemCategory) State.globalItemCategory[lowerName] = item.ItemCategory;
+                }
+                if (item.codename) {
+                    State.globalItemData[lowerCode] = item.image;
+                    State.globalNameToCodename[lowerCode] = item.codename;
+                    State.globalCodenameToName[lowerCode] = item.name;
+                    if (item.ItemCategory) State.globalItemCategory[lowerCode] = item.ItemCategory;
+                }
                 if (item.crate_amount) {
-                    State.globalItemsConfig[item.item_name] = item.crate_amount;
+                    State.globalItemsConfig[item.name] = item.crate_amount;
+                    State.globalItemsConfig[item.codename] = item.crate_amount;
+                    State.globalItemsConfig[item.name.toLowerCase()] = item.crate_amount;
+                    State.globalItemsConfig[item.codename.toLowerCase()] = item.crate_amount;
                 }
             });
         }
 
-        const { data: iconData } = await supabaseClient.from('item_data').select('*');
-        if (iconData) {
-            State.globalItemData = {};
-            iconData.forEach(item => {
-                if (item.icon_name) {
-                    State.globalItemData[item.icon_name.toLowerCase()] = item.icon_source;
+        const { data: sData } = await supabaseClient.from('item_settings').select('*, item_data(*)');
+        State.dirtyItems = new Set();
+        State.globalItemSettings = {};
+        if (sData) {
+            sData.forEach(item => {
+                if (item.item_data) {
+                    const baseName = item.item_data.name;
+                    const settingsObj = {
+                        codename: item.codename,
+                        is_pinned: item.is_pinned,
+                        priority: item.priority || 0,
+                        target: item.target || 0,
+                        target_crates: Math.round((item.target || 0) / (item.item_data.crate_amount || 1)),
+                        is_dynamic: item.is_dynamic !== false,
+                        item_icon: item.item_data.image || ""
+                    };
+                    
+                    State.globalItemSettings[baseName] = settingsObj;
+                    State.globalItemSettings[item.codename] = settingsObj;
                 }
             });
         }

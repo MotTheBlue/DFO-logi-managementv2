@@ -146,11 +146,12 @@ export class ApprovalManager {
 
         (sp.inventory || []).forEach(item => {
             let iconHtml = UIManager.getItemIconHtml(item.name, 16);
+            let displayName = UIManager.getDisplayName(item.name);
             if (item.qty > 0) {
-                presentHtml += `<li style="display:flex; align-items:center; margin-bottom: 2px;">${iconHtml}<strong>${UIManager.escapeHtml(item.name)}</strong>: <span style="margin-left: 4px;">${item.qty}</span></li>`;
+                presentHtml += `<li style="display:flex; align-items:center; margin-bottom: 2px;">${iconHtml}<strong>${UIManager.escapeHtml(displayName)}</strong>: <span style="margin-left: 4px;">${item.qty}</span></li>`;
                 hasPresent = true;
             } else {
-                regularHtml += `<li style="display:flex; align-items:center; margin-bottom: 2px;">${iconHtml}${UIManager.escapeHtml(item.name)}: <span style="margin-left: 4px;">0</span></li>`;
+                regularHtml += `<li style="display:flex; align-items:center; margin-bottom: 2px;">${iconHtml}${UIManager.escapeHtml(displayName)}: <span style="margin-left: 4px;">0</span></li>`;
                 hasRegular = true;
             }
         });

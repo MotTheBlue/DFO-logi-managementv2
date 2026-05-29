@@ -44,8 +44,23 @@ export class UploadManager {
             
             let itemName = line.substring(0, lastCommaIdx).trim();
             let qty = line.substring(lastCommaIdx + 1).trim();
-            parsedItems.push({ name: itemName, qty: qty, target: "0" });
-            parsedItemNames.push(itemName);
+            
+            let baseName = itemName;
+            let lower = baseName.toLowerCase();
+            let isCrate = false;
+            if (lower.endsWith("(crate)")) {
+                baseName = baseName.substring(0, baseName.length - 7).trim();
+                isCrate = true;
+            } else if (lower.endsWith("crate")) {
+                baseName = baseName.substring(0, baseName.length - 5).trim();
+                isCrate = true;
+            }
+            
+            let codename = State.globalNameToCodename?.[baseName.toLowerCase()] || baseName;
+            let resolvedName = isCrate ? `${codename} (Crate)` : codename;
+
+            parsedItems.push({ name: resolvedName, qty: qty, target: "0" });
+            parsedItemNames.push(resolvedName);
         }
         
         const isPublic = name.toLowerCase().includes("public");
@@ -156,7 +171,10 @@ export class UploadManager {
         if (!this.pendingUploadData) return;
         
         let search = document.getElementById('uploadPreviewSearch').value.toLowerCase();
-        let items = this.pendingUploadData.parsedItems.filter(i => i.name.toLowerCase().includes(search));
+        let items = this.pendingUploadData.parsedItems.filter(i => {
+            let displayName = UIManager.getDisplayName(i.name);
+            return displayName.toLowerCase().includes(search);
+        });
         
         items.sort((a, b) => {
             let valA, valB;
@@ -164,8 +182,8 @@ export class UploadManager {
                 valA = parseInt(a.qty) || 0;
                 valB = parseInt(b.qty) || 0;
             } else {
-                valA = a.name.toLowerCase();
-                valB = b.name.toLowerCase();
+                valA = UIManager.getDisplayName(a.name).toLowerCase();
+                valB = UIManager.getDisplayName(b.name).toLowerCase();
             }
             if (valA < valB) return this.previewSort.direction === 'asc' ? -1 : 1;
             if (valA > valB) return this.previewSort.direction === 'asc' ? 1 : -1;
@@ -190,7 +208,7 @@ export class UploadManager {
             let iconHtml = UIManager.getItemIconHtml(i.name, 16);
 
             html += `<tr style="border-bottom: 1px solid var(--panel-border);">
-                <td style="padding: 10px; font-weight: 500; color: white; width: 70%; display: flex; align-items: center;">${iconHtml}${UIManager.escapeHtml(i.name)}</td>
+                <td style="padding: 10px; font-weight: 500; color: white; width: 70%; display: flex; align-items: center;">${iconHtml}${UIManager.escapeHtml(UIManager.getDisplayName(i.name))}</td>
                 <td style="padding: 10px; text-align: right; width: 30%; color: var(--accent);">${parseInt(i.qty).toLocaleString()}</td>
             </tr>`;
         });
@@ -232,9 +250,22 @@ export class UploadManager {
                 UIManager.showToast(`Warning: '${type}' is a new custom type and will require manager review.`, "info");
             }
         } else {
-            let templateItems = State.globalTemplates[type];
+            let templateItems = State.globalTemplates[type] || [];
+            let templateBases = templateItems.map(item => {
+                let baseName = item;
+                let lower = baseName.toLowerCase();
+                if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+                else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+                return baseName.toLowerCase();
+            });
+
             for (let item of parsedItemNames) {
-                if (!templateItems.includes(item)) {
+                let baseName = item;
+                let lower = baseName.toLowerCase();
+                if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+                else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+
+                if (!templateBases.includes(baseName.toLowerCase())) {
                     if (hasManagerAccess) {
                         UIManager.showToast(`Validation Failed: '${item}' is not a valid item for a '${type}' stockpile.`, "error");
                         return;

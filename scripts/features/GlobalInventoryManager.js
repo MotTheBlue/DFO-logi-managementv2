@@ -73,8 +73,8 @@ export class GlobalInventoryManager {
 
         let filtered = this.globalItems.filter(item => {
             if (searchTerm !== "") {
-                let lowerName = item.name ? String(item.name).toLowerCase() : "";
-                if (!lowerName.includes(searchTerm)) return false;
+                let displayName = UIManager.getDisplayName(item.name);
+                if (!displayName.toLowerCase().includes(searchTerm)) return false;
             }
             
             let s = State.globalItemSettings[item.name];
@@ -82,10 +82,13 @@ export class GlobalInventoryManager {
             if (filterPinned && (!s || !s.is_pinned)) return false;
             
             if (filterCratesOnly) {
-                let lowerName = item.name ? String(item.name).toLowerCase() : "";
-                if (!lowerName.endsWith('(crate)') && !lowerName.endsWith('crate')) {
-                    return false;
-                }
+                let baseName = item.name;
+                let lower = baseName.toLowerCase();
+                if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+                else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+                let isCrate = baseName !== item.name;
+                let cm = State.globalItemsConfig[item.name.toLowerCase()] || State.globalItemsConfig[baseName.toLowerCase()] || 1;
+                if (!isCrate && cm <= 1) return false;
             }
             
             let prio = s ? (s.priority || 0) : 0;
@@ -115,12 +118,25 @@ export class GlobalInventoryManager {
 
     static getEffectivePriority(item, s) {
         let isDynamic = State.globalSettings['dynamic_priority'] === 'true';
-        let target = s ? (parseInt(s.target) || parseInt(s.target_crates) || 0) : 0;
-        let manualPrio = s ? (s.priority || 0) : 0;
         let isItemDynamic = s ? (s.is_dynamic !== false) : true;
+        let manualPrio = s ? (s.priority || 0) : 0;
+
+        let lowerName = item.name ? String(item.name).toLowerCase() : "";
+        let isCrate = lowerName.endsWith('(crate)') || lowerName.endsWith('crate');
+        let baseName = item.name;
+        if (isCrate) {
+            if (lowerName.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+            else if (lowerName.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+        }
         
-        if (isDynamic && isItemDynamic && target > 0) {
-            let progress = (item.totalQty || 0) / target;
+        let cm = State.globalItemsConfig[item.name.toLowerCase()] || State.globalItemsConfig[baseName.toLowerCase()] || 1;
+        let filterCratesOnly = document.getElementById('filterGlobalCratesOnly')?.checked || false;
+        
+        let qtyVal = filterCratesOnly ? (isCrate ? item.totalQty : Math.floor(item.totalQty / cm)) : (isCrate ? item.totalQty * cm : item.totalQty);
+        let targetVal = s ? (filterCratesOnly ? (parseInt(s.target_crates) || 0) : (parseInt(s.target) || 0)) : 0;
+
+        if (isDynamic && isItemDynamic && targetVal > 0) {
+            let progress = qtyVal / targetVal;
 
             if (progress >= 1.0) return 0;
             if (progress < 0.30) return 1;
@@ -143,19 +159,42 @@ export class GlobalInventoryManager {
     }
 
     static sortData(data) {
+        let filterCratesOnly = document.getElementById('filterGlobalCratesOnly')?.checked || false;
         return data.sort((a, b) => {
             let valA, valB;
             if (this.currentSort.column === 'qty') {
-                valA = a.totalQty;
-                valB = b.totalQty;
+                let aIsCrate = a.name.toLowerCase().endsWith('(crate)') || a.name.toLowerCase().endsWith('crate');
+                let bIsCrate = b.name.toLowerCase().endsWith('(crate)') || b.name.toLowerCase().endsWith('crate');
+                let aBaseName = a.name;
+                if (aIsCrate) {
+                    if (a.name.toLowerCase().endsWith("(crate)")) aBaseName = aBaseName.substring(0, aBaseName.length - 7).trim();
+                    else if (a.name.toLowerCase().endsWith("crate")) aBaseName = aBaseName.substring(0, aBaseName.length - 5).trim();
+                }
+                let bBaseName = b.name;
+                if (bIsCrate) {
+                    if (b.name.toLowerCase().endsWith("(crate)")) bBaseName = bBaseName.substring(0, bBaseName.length - 7).trim();
+                    else if (b.name.toLowerCase().endsWith("crate")) bBaseName = bBaseName.substring(0, bBaseName.length - 5).trim();
+                }
+                let aCm = State.globalItemsConfig[a.name.toLowerCase()] || State.globalItemsConfig[aBaseName.toLowerCase()] || 1;
+                let bCm = State.globalItemsConfig[b.name.toLowerCase()] || State.globalItemsConfig[bBaseName.toLowerCase()] || 1;
+
+                valA = filterCratesOnly ? (aIsCrate ? a.totalQty : Math.floor(a.totalQty / aCm)) : (aIsCrate ? a.totalQty * aCm : a.totalQty);
+                valB = filterCratesOnly ? (bIsCrate ? b.totalQty : Math.floor(b.totalQty / bCm)) : (bIsCrate ? b.totalQty * bCm : b.totalQty);
             } else if (this.currentSort.column === 'target') {
                 let sA = State.globalItemSettings[a.name] || {};
                 let sB = State.globalItemSettings[b.name] || {};
-                valA = parseInt(sA.target) || parseInt(sA.target_crates) || 0;
-                valB = parseInt(sB.target) || parseInt(sB.target_crates) || 0;
+                
+                let aIsCrate = a.name.toLowerCase().endsWith('(crate)') || a.name.toLowerCase().endsWith('crate');
+                let bIsCrate = b.name.toLowerCase().endsWith('(crate)') || b.name.toLowerCase().endsWith('crate');
+
+                let aCm = State.globalItemsConfig[a.name.toLowerCase()] || 1;
+                let bCm = State.globalItemsConfig[b.name.toLowerCase()] || 1;
+
+                valA = filterCratesOnly ? (parseInt(sA.target_crates) || 0) : (aIsCrate ? (parseInt(sA.target_crates) * aCm) : (parseInt(sA.target) || 0));
+                valB = filterCratesOnly ? (parseInt(sB.target_crates) || 0) : (bIsCrate ? (parseInt(sB.target_crates) * bCm) : (parseInt(sB.target) || 0));
             } else {
-                valA = a.name ? String(a.name).toLowerCase() : "";
-                valB = b.name ? String(b.name).toLowerCase() : "";
+                valA = UIManager.getDisplayName(a.name).toLowerCase();
+                valB = UIManager.getDisplayName(b.name).toLowerCase();
             }
 
             if (valA < valB) return this.currentSort.direction === 'asc' ? -1 : 1;
@@ -196,7 +235,19 @@ export class GlobalInventoryManager {
         data.forEach(item => {
             let s = State.globalItemSettings[item.name];
             let prio = GlobalInventoryManager.getEffectivePriority(item, s);
-            let target = s ? (parseInt(s.target) || parseInt(s.target_crates) || 0) : 0;
+
+            let lowerName = item.name ? String(item.name).toLowerCase() : "";
+            let isCrate = lowerName.endsWith('(crate)') || lowerName.endsWith('crate');
+            let baseName = item.name;
+            if (isCrate) {
+                if (lowerName.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+                else if (lowerName.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+            }
+            let cm = State.globalItemsConfig[item.name.toLowerCase()] || State.globalItemsConfig[baseName.toLowerCase()] || 1;
+            let filterCratesOnly = document.getElementById('filterGlobalCratesOnly')?.checked || false;
+
+            let displayQty = filterCratesOnly && !isCrate ? Math.floor(item.totalQty / cm) : item.totalQty;
+            let target = s ? parseInt(s.target) || 0 : 0;
             let isPinned = s ? s.is_pinned : false;
             
             let pClass = prio > 0 ? `priority-${prio}` : '';
@@ -210,15 +261,17 @@ export class GlobalInventoryManager {
             html += `<tr class="data-row" style="${rowStyle} cursor: pointer;" onclick="if(event.target.tagName !== 'BUTTON' && event.target.tagName !== 'svg' && event.target.tagName !== 'path' && event.target.tagName !== 'circle' && event.target.tagName !== 'line') { this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'table-row' : 'none'; }">
                 <td style="width: 35%;">
                     <div style="display:flex; align-items:center; color: white;">
-                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${iconHtml}${UIManager.escapeHtml(item.name)}
+                        ${prio > 0 ? `<span class="priority-num ${pClass}">${rom}</span> ` : ''}${iconHtml}${UIManager.escapeHtml(UIManager.getDisplayName(item.name))}
                     </div>
                 </td>
                 <td style="font-weight: 600; width: 25%;">
-                    <span style="color: white;">${item.totalQty.toLocaleString()}</span>
+                    <div class="${isCrate ? 'hover-tooltip' : ''}" style="${isCrate ? 'cursor:help;' : ''} display: inline-block;" ${isCrate && displayQty > 0 ? `data-tooltip="${(displayQty * cm).toLocaleString()} Total"` : ''}>
+                        <span style="color: white;">${displayQty.toLocaleString()}</span>
+                    </div>
                 </td>
                 <td style="font-weight: 600; width: 20%;">
                     ${target > 0 
-                        ? `<span class="goal-text ${target > 0 ? (item.totalQty >= target ? 'goal-met' : item.totalQty >= target * 0.5 ? 'goal-halfway' : 'goal-under') : ''}">${target.toLocaleString()}</span>` 
+                        ? `<div class="${isCrate ? 'hover-tooltip' : ''}" style="${isCrate ? 'cursor:help;' : ''} display: inline-block;" ${isCrate ? `data-tooltip="${(displayQty * cm).toLocaleString()} / ${(target * cm).toLocaleString()} Total"` : ''}><span class="goal-text ${displayQty >= target ? 'goal-met' : displayQty >= target * 0.5 ? 'goal-halfway' : 'goal-under'}">${target.toLocaleString()}</span></div>` 
                         : `<span style="color: #64748b;">-</span>`}
                 </td>
                 <td style="text-align: right; width: 20%;">
@@ -228,7 +281,7 @@ export class GlobalInventoryManager {
                     <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px;" onclick="GlobalInventoryManager.actionSetPriority(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}')" title="Set Priority">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
                     </button>
-                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="GlobalInventoryManager.actionSetTarget(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', ${target}, true)" title="Set Target">
+                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="GlobalInventoryManager.actionSetTarget(event, '${UIManager.escapeHtml(item.name).replace(/'/g, "\\'")}', ${target}, ${isCrate})" title="Set Target">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
                     </button>
                 </td>
@@ -306,15 +359,25 @@ export class GlobalInventoryManager {
             let sortAPrio = aPrio === 0 ? 99 : aPrio;
             let sortBPrio = bPrio === 0 ? 99 : bPrio;
             if (sortAPrio !== sortBPrio) return sortAPrio - sortBPrio;
-            
-            return String(a.name).localeCompare(String(b.name));
+                      return UIManager.getDisplayName(a.name).localeCompare(UIManager.getDisplayName(b.name));
         });
 
         activeItems.forEach(item => {
             let s = State.globalItemSettings[item.name];
             let prio = GlobalInventoryManager.getEffectivePriority(item, s);
-            let target = s ? (parseInt(s.target) || parseInt(s.target_crates) || 0) : 0;
-            let totalQty = item.totalQty || 0;
+
+            let lowerName = item.name ? String(item.name).toLowerCase() : "";
+            let isCrate = lowerName.endsWith('(crate)') || lowerName.endsWith('crate');
+            let baseName = item.name;
+            if (isCrate) {
+                if (lowerName.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
+                else if (lowerName.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
+            }
+            let cm = State.globalItemsConfig[item.name.toLowerCase()] || State.globalItemsConfig[baseName.toLowerCase()] || 1;
+            let filterCratesOnly = document.getElementById('filterGlobalCratesOnly')?.checked || false;
+
+            let displayQty = filterCratesOnly && !isCrate ? Math.floor(item.totalQty / cm) : item.totalQty;
+            let target = s ? parseInt(s.target) || 0 : 0;
             
             let pClass = prio > 0 ? `priority-${prio}` : '';
             let rom = ["", "I", "II", "III", "IV", "V"][prio] || "";
@@ -322,7 +385,7 @@ export class GlobalInventoryManager {
             let borderStyle = prio > 0 ? `border: 1px solid var(--prio-${prio});` : '';
             let bgStyle = prio > 0 ? `background-color: var(--prio-${prio}-bg);` : '';
             
-            let statusClass = target > 0 ? (totalQty >= target ? 'goal-met' : totalQty >= target * 0.5 ? 'goal-halfway' : 'goal-under') : '';
+            let statusClass = target > 0 ? (displayQty >= target ? 'goal-met' : displayQty >= target * 0.5 ? 'goal-halfway' : 'goal-under') : '';
             let targetDisplay = target > 0 ? `<span class="goal-text ${statusClass}" style="margin-left: 8px; font-size: 14px;">/ ${target.toLocaleString()}</span>` : '';
 
             let iconHtml = UIManager.getItemIconHtml(item.name, 20);
@@ -333,14 +396,13 @@ export class GlobalInventoryManager {
                         <div style="display:flex; flex-direction:column;">
                             <span style="font-weight: 500; font-size: 15px; color: white; display: flex; align-items: center;">
                                 ${prio > 0 ? `<span class="priority-num ${pClass}" style="font-size:13px; margin-right: 8px;">${rom}</span>` : ''} 
-                                ${iconHtml}${UIManager.escapeHtml(item.name)}
+                                ${iconHtml}${UIManager.escapeHtml(UIManager.getDisplayName(item.name))}
                             </span>
-                            ${target > 0 ? `<span style="color:#94a3b8; font-size:11px; margin-top:2px;">Target: ${target.toLocaleString()}</span>` : ''}
                         </div>
                         <div>
                             ${target > 0 
-                                ? `<span class="goal-text ${statusClass}" style="font-weight: 700; font-size: 15px;">${totalQty.toLocaleString()} / ${target.toLocaleString()}</span>` 
-                                : `<span style="font-weight: 700; color: white; font-size: 15px;">${totalQty.toLocaleString()}</span>`}
+                                ? `<div class="${isCrate ? 'hover-tooltip' : ''}" style="${isCrate ? 'cursor:help;' : ''} display: inline-block;" ${isCrate ? `data-tooltip="${(displayQty * cm).toLocaleString()} / ${(target * cm).toLocaleString()} Total"` : ''}><span class="goal-text ${statusClass}" style="font-weight: 700; font-size: 15px;">${displayQty.toLocaleString()} / ${target.toLocaleString()}</span></div>` 
+                                : `<div class="${isCrate ? 'hover-tooltip' : ''}" style="${isCrate ? 'cursor:help;' : ''} display: inline-block;" ${isCrate && displayQty > 0 ? `data-tooltip="${(displayQty * cm).toLocaleString()} Total"` : ''}><span style="font-weight: 700; color: white; font-size: 15px;">${displayQty.toLocaleString()}</span></div>`}
                         </div>
                     </summary>
                     <div style="padding: 10px 0 5px 20px; display: flex; flex-direction: column; gap: 4px;">`;
@@ -414,8 +476,14 @@ export class GlobalInventoryManager {
             return; 
         }
 
+        const codename = UIManager.getCodename(itemName);
+        if (!codename) {
+            UIManager.showToast("Could not find item config.", "error");
+            return;
+        }
+
         if (!State.globalItemSettings[itemName]) {
-            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0 };
+            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0, is_dynamic: true };
         }
 
         // Toggle the requested field
@@ -427,10 +495,11 @@ export class GlobalInventoryManager {
         this.renderAll();
 
         let req = supabaseClient.from('item_settings').upsert({ 
-            item_name: itemName, 
+            codename: codename, 
             is_pinned: currentState.is_pinned, 
             priority: currentState.priority || 0,
-            target: currentState.target || 0
+            target: currentState.target || 0,
+            is_dynamic: currentState.is_dynamic !== false
         });
 
         const { error } = await req;
@@ -486,6 +555,12 @@ export class GlobalInventoryManager {
         let isDynamic = prioVal === 'auto';
         let numericPrio = isDynamic ? 0 : parseInt(prioVal);
 
+        const codename = UIManager.getCodename(itemName);
+        if (!codename) {
+            UIManager.showToast("Could not find item config.", "error");
+            return;
+        }
+
         if (!State.globalItemSettings[itemName]) {
             State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0, is_dynamic: true };
         }
@@ -493,11 +568,11 @@ export class GlobalInventoryManager {
         State.globalItemSettings[itemName].priority = numericPrio;
         State.globalItemSettings[itemName].is_dynamic = isDynamic;
         let currentState = State.globalItemSettings[itemName];
-        
+
         this.renderAll();
 
         const { error } = await supabaseClient.from('item_settings').upsert({
-            item_name: itemName,
+            codename: codename,
             is_pinned: currentState.is_pinned,
             priority: currentState.priority,
             target: currentState.target || 0,
@@ -507,7 +582,7 @@ export class GlobalInventoryManager {
         if (error) {
             UIManager.showToast("Failed to save priority", "error");
         } else {
-            UIManager.showToast(isDynamic ? `Set ${itemName} to Auto Dynamic Priority.` : `Set ${itemName} to Priority ${numericPrio}.`, "success");
+            UIManager.showToast(isDynamic ? `Set ${UIManager.getDisplayName(itemName)} to Auto Dynamic Priority.` : `Set ${UIManager.getDisplayName(itemName)} to Priority ${numericPrio}.`, "success");
         }
     };
 
@@ -556,22 +631,25 @@ export class GlobalInventoryManager {
 
     static async commitTarget(itemName, targetValue, isCrateTarget = false) {
         document.querySelectorAll('.inline-popover').forEach(el => el.remove());
-        let target = parseInt(targetValue);
-        if (isNaN(target) || target < 0) {
+        let inputTargetVal = parseInt(targetValue);
+        if (isNaN(inputTargetVal) || inputTargetVal < 0) {
             UIManager.showToast("Invalid target.", "error");
             return;
         }
 
+        const codename = UIManager.getCodename(itemName);
+        if (!codename) {
+            UIManager.showToast("Could not find item config.", "error");
+            return;
+        }
+
+        let target = inputTargetVal;
+
         if (!State.globalItemSettings[itemName]) {
-            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0, target_crates: 0 };
+            State.globalItemSettings[itemName] = { is_pinned: false, priority: 0, target: 0, is_dynamic: true };
         }
 
-        if (isCrateTarget) {
-            State.globalItemSettings[itemName].target_crates = target;
-        } else {
-            State.globalItemSettings[itemName].target = target;
-        }
-
+        State.globalItemSettings[itemName].target = target;
         if (target > 0) {
             State.globalItemSettings[itemName].is_pinned = true;
         }
@@ -580,17 +658,17 @@ export class GlobalInventoryManager {
         this.renderAll();
 
         const { error } = await supabaseClient.from('item_settings').upsert({ 
-            item_name: itemName, 
+            codename: codename, 
             is_pinned: currentState.is_pinned, 
             priority: currentState.priority || 0,
-            target: currentState.target || 0,
-            target_crates: currentState.target_crates || 0
+            target: target,
+            is_dynamic: currentState.is_dynamic !== false
         });
 
         if (error) {
             UIManager.showToast("Failed to save target: " + error.message, "error");
         } else {
-            UIManager.showToast(`Target updated for ${itemName}.`, "success");
+            UIManager.showToast(`Target updated for ${UIManager.getDisplayName(itemName)}.`, "success");
         }
     };
 

@@ -80,7 +80,7 @@ export class DashboardManager {
             
             if (itemSearch !== "") {
                 const inv = State.globalInventories[sp.id] || [];
-                const hasItem = inv.some(i => i.name.toLowerCase().includes(itemSearch) && parseInt(i.qty) > 0);
+                const hasItem = inv.some(i => UIManager.getDisplayName(i.name).toLowerCase().includes(itemSearch) && parseInt(i.qty) > 0);
                 if (!hasItem) return false;
             }
             return true;
@@ -106,7 +106,7 @@ export class DashboardManager {
                 
                 if (fItemSearch !== "") {
                     const inv = State.globalInventories[sp.id] || [];
-                    const hasItem = inv.some(i => i.name.toLowerCase().includes(fItemSearch) && parseInt(i.qty) > 0);
+                    const hasItem = inv.some(i => UIManager.getDisplayName(i.name).toLowerCase().includes(fItemSearch) && parseInt(i.qty) > 0);
                     if (!hasItem) return false;
                 }
                 return true;
@@ -220,7 +220,7 @@ export class DashboardManager {
 
             if (searchItem) {
                 const inv = State.globalInventories[sp.id] || [];
-                const hasSearchedItem = inv.some(i => i.name.toLowerCase().includes(searchItem));
+                const hasSearchedItem = inv.some(i => UIManager.getDisplayName(i.name).toLowerCase().includes(searchItem));
                 if (!hasSearchedItem) return false;
             }
 
@@ -239,20 +239,26 @@ export class DashboardManager {
             
             // Show ALL items, sorted: items with targets first (by target desc), then by qty desc
             let allItems = inv.filter(i => parseInt(i.qty) > 0 || parseInt(i.target) > 0 || parseInt(i.target_crates) > 0);
-            
-            allItems.sort((a, b) => {
+                   allItems.sort((a, b) => {
                 let aBaseName = a.name.toLowerCase().endsWith('(crate)') ? a.name.slice(0, -7).trim() : a.name.toLowerCase().endsWith('crate') ? a.name.slice(0, -5).trim() : a.name;
                 let bBaseName = b.name.toLowerCase().endsWith('(crate)') ? b.name.slice(0, -7).trim() : b.name.toLowerCase().endsWith('crate') ? b.name.slice(0, -5).trim() : b.name;
                 let aIsCrate = aBaseName !== a.name;
                 let bIsCrate = bBaseName !== b.name;
-                let aTarget = aIsCrate ? (parseInt(a.target_crates) || 0) : (parseInt(a.target) || 0);
-                let bTarget = bIsCrate ? (parseInt(b.target_crates) || 0) : (parseInt(b.target) || 0);
+                let aCm = State.globalItemsConfig[a.name.toLowerCase()] || State.globalItemsConfig[aBaseName.toLowerCase()] || 1;
+                let bCm = State.globalItemsConfig[b.name.toLowerCase()] || State.globalItemsConfig[bBaseName.toLowerCase()] || 1;
+                
+                let aTarget = aIsCrate ? (parseInt(a.target_crates) || 0) * aCm : (parseInt(a.target) || 0);
+                let bTarget = bIsCrate ? (parseInt(b.target_crates) || 0) * bCm : (parseInt(b.target) || 0);
+                
                 // Targets first
                 if ((aTarget > 0) !== (bTarget > 0)) return bTarget > 0 ? 1 : -1;
                 // Both have targets: sort by target desc
                 if (aTarget > 0 && bTarget > 0 && aTarget !== bTarget) return bTarget - aTarget;
+                
                 // Then by qty desc
-                return (parseInt(b.qty) || 0) - (parseInt(a.qty) || 0);
+                let aQty = aIsCrate ? (parseInt(a.qty) || 0) * aCm : (parseInt(a.qty) || 0);
+                let bQty = bIsCrate ? (parseInt(b.qty) || 0) * bCm : (parseInt(b.qty) || 0);
+                return bQty - aQty;
             });
             
             let cardClass = sp.is_facility ? "goal-card goal-card-facility" : "goal-card";
@@ -272,32 +278,44 @@ export class DashboardManager {
                 if (lower.endsWith("(crate)")) baseName = baseName.substring(0, baseName.length - 7).trim();
                 else if (lower.endsWith("crate")) baseName = baseName.substring(0, baseName.length - 5).trim();
                 let isCrate = baseName !== item.name;
+                let cm = State.globalItemsConfig[item.name.toLowerCase()] || State.globalItemsConfig[baseName.toLowerCase()] || 1;
                 
-                let t = isCrate ? (parseInt(item.target_crates) || 0) : (parseInt(item.target) || 0);
+                let tc = parseInt(item.target_crates) || 0;
+                let ti = parseInt(item.target) || 0;
                 
-                let statusClass = t > 0 ? (q >= t ? 'goal-met' : q >= t * 0.5 ? 'goal-halfway' : 'goal-under') : '';
+                let displayQty = q;
+                let displayTarget = isCrate ? tc : ti;
+                
+                let statusClass = displayTarget > 0 ? (displayQty >= displayTarget ? 'goal-met' : displayQty >= displayTarget * 0.5 ? 'goal-halfway' : 'goal-under') : '';
                 let iconHtml = UIManager.getItemIconHtml(item.name, 16);
 
                 let tooltipContent = '';
-                if (isCrate && (q > 0 || t > 0)) {
-                    let cm = State.globalItemsConfig[item.name] || State.globalItemsConfig[baseName] || 1;
-                    let totalTarget = t * cm;
-                    let totalQty = item.qty * cm;
+                if (isCrate) {
+                    let totalQty = q * cm;
+                    let totalTarget = tc * cm;
                     if (totalTarget > 0) {
                         tooltipContent = `data-tooltip="${totalQty.toLocaleString()} / ${totalTarget.toLocaleString()} Total"`;
                     } else if (totalQty > 0) {
                         tooltipContent = `data-tooltip="${totalQty.toLocaleString()} Total"`;
                     }
+                } else if (cm > 1) {
+                    let totalCrates = Math.floor(q / cm);
+                    let targetCrates = Math.round(ti / cm);
+                    if (targetCrates > 0) {
+                        tooltipContent = `data-tooltip="${totalCrates.toLocaleString()} / ${targetCrates.toLocaleString()} Crates"`;
+                    } else if (totalCrates > 0) {
+                        tooltipContent = `data-tooltip="${totalCrates.toLocaleString()} Crates"`;
+                    }
                 }
 
-                let qtyHtml = t > 0
-                    ? `<span class="goal-text ${statusClass}">${q} / ${t}</span>`
-                    : `<span style="color: white; font-weight: 600;">${q.toLocaleString()}</span>`;
+                let qtyHtml = displayTarget > 0
+                    ? `<span class="goal-text ${statusClass}">${displayQty.toLocaleString()} / ${displayTarget.toLocaleString()}</span>`
+                    : `<span style="color: white; font-weight: 600;">${displayQty.toLocaleString()}</span>`;
 
                 cardHtml += `<div class="goal-item">
                     <div style="display:flex; flex-direction:column; flex:1;">
                         <span style="color: white; display:flex; align-items:center;">
-                            ${iconHtml}${UIManager.escapeHtml(item.name)}
+                            ${iconHtml}${UIManager.escapeHtml(UIManager.getDisplayName(item.name))}
                         </span>
                     </div>
                     <div class="${isCrate ? 'hover-tooltip' : ''}" style="display:flex; flex-direction:column; align-items:flex-end; ${isCrate ? 'cursor:help;' : ''}" ${tooltipContent}>
