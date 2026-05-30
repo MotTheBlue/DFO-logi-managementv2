@@ -42,7 +42,7 @@ export class UploadManager {
             let lastCommaIdx = line.lastIndexOf(",");
             if (lastCommaIdx === -1) continue;
             
-            let itemName = line.substring(0, lastCommaIdx).trim();
+            let itemName = line.substring(0, lastCommaIdx).trim().replace(/’/g, "'");
             let qty = line.substring(lastCommaIdx + 1).trim();
             
             let baseName = itemName;

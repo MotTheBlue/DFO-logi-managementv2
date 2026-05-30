@@ -315,7 +315,7 @@ export class AuthManager {
 
     static signInWithDiscord() {
         const redirectUrl = encodeURIComponent(window.location.origin + window.location.pathname);
-        const discordAuthUrl = `https://discord.com/api/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${redirectUrl}&response_type=token&scope=identify%20guilds`;
+        const discordAuthUrl = `https://discord.com/api/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${redirectUrl}&response_type=token&scope=identify%20guilds%20guilds.members.read`;
         window.location.href = discordAuthUrl;
     }
 

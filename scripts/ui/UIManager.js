@@ -8,7 +8,7 @@ export class UIManager {
 
     static getDisplayName(itemName) {
         if (!itemName) return "";
-        let baseName = String(itemName).trim();
+        let baseName = String(itemName).trim().replace(/’/g, "'");
         let lower = baseName.toLowerCase();
         let isCrate = false;
         
@@ -26,7 +26,7 @@ export class UIManager {
 
     static getCodename(itemName) {
         if (!itemName) return null;
-        let baseName = String(itemName).trim();
+        let baseName = String(itemName).trim().replace(/’/g, "'");
         let lower = baseName.toLowerCase();
         
         if (lower.endsWith("(crate)")) {
@@ -40,7 +40,7 @@ export class UIManager {
 
     static getItemIconHtml(itemName, size = 20) {
         if (!itemName) return '';
-        let baseName = String(itemName).trim();
+        let baseName = String(itemName).trim().replace(/’/g, "'");
         let lower = baseName.toLowerCase();
         let isCrate = false;
         

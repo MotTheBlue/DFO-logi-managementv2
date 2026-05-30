@@ -23,7 +23,7 @@ export class InventoryManager {
             let originalQty = parseInt(item.qty) || 0;
             let qty = originalQty;
             let isCrate = false;
-            let itemName = item.name ? String(item.name).trim() : "Unknown Item";
+            let itemName = item.name ? String(item.name).trim().replace(/’/g, "'") : "Unknown Item";
             
             let baseName = itemName;
             let lower = baseName.toLowerCase();
